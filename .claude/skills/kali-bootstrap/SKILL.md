@@ -113,6 +113,10 @@ If agent exists:
 
 ### Step 5: Deploy Self-Agent (if missing)
 
+> **Mode requirement:** Self-agent deploy uses critical Tuoni tools (payload
+> create, listener create) gated to offensive modes. Switch to red-team or
+> red-dev before this step: `/mode red-dev`. Switch back after deploy completes.
+
 1. List listeners via `tuoni_listeners_list` — find or create HTTPS listener
    on Kali localhost (127.0.0.1)
 2. Create payload via `tuoni_payload_create` for Linux/x64
