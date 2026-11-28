@@ -6,7 +6,13 @@ modes: [platform-ops, dev, red-dev]
 
 # /security-audit — Full Security Scan with ATLAS Coverage
 
-Run a comprehensive security audit of the current working tree, map findings to MITRE ATLAS techniques, and produce a prioritized remediation report.
+Run a comprehensive security audit of git-tracked files, map findings to MITRE ATLAS techniques, and produce a prioritized remediation report.
+
+## Scope
+
+**Only scan files tracked by git.** Never use `grep -r`, `rg`, or `find` against the working tree — gitignored local overrides produce false positives. Use `git ls-files` to list targets or `git grep` for pattern searches.
+
+If the current directory is not a git repository, skip the scan and report that.
 
 ## Instructions
 
@@ -14,11 +20,11 @@ Run a comprehensive security audit of the current working tree, map findings to 
    ```bash
    pre-commit run --all-files 2>&1
    ```
-   Capture and show the full output.
+   Capture and show the full output. (`pre-commit --all-files` already scopes to `git ls-files`.)
 
-2. Run the project semgrep rules explicitly:
+2. Run the project semgrep rules against tracked files only:
    ```bash
-   semgrep scan --config .semgrep.yml --verbose 2>&1
+   git ls-files -z | xargs -0 semgrep scan --config .semgrep.yml --verbose 2>&1
    ```
    Parse findings by severity (ERROR → WARNING → INFO).
 
