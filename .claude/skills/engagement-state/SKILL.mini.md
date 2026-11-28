@@ -1,7 +1,7 @@
 <!-- Mini variant for subagent dispatch. Full version: SKILL.md -->
 ---
 name: engagement-state
-description: "Create, update, query, resume, and archive engagement state. Primary state in Obsidian llm-wiki. Thin YAML gate file for existence check only. Triggers: 'engagement', 'state', 'resume engagement', 'what targets', 'new engagement', 'add target', 'record technique', 'what creds', 'archive engagement', 'clean slate', 'untested creds', 'creds from host', 'credential inventory', 'spray candidates', 'mark cred tested', 'reclassify target', 'mark target as', 'show confirmed targets', 'show unreachable targets', 'target status'."
+description: "Create, update, query, resume, and archive engagement state. Primary state in Obsidian llm-wiki. Thin YAML gate file for existence check only. Triggers: 'engagement', 'state', 'resume engagement', 'what targets', 'new engagement', 'add target', 'record technique', 'what creds', 'archive engagement', 'clean slate', 'untested creds', 'creds from host', 'credential inventory', 'spray candidates', 'mark cred tested', 'reclassify target', 'mark target as', 'show confirmed targets', 'show unreachable targets', 'target status', 'guac-sync', 'sync guac', 'sync connections', 'guacamole sync'."
 modes: [red-team, purple]
 ---
 
@@ -68,6 +68,7 @@ Record results in Obsidian `## Preflight`.
 5. Create target page `llm-wiki/wiki/targets/<hostname>.md` with `classification: candidate` frontmatter + empty `## Classification History`
 6. Update engagement YAML target entry
 7. Report: targets added as candidates, remind recon Phase 0 needed
+8. **Auto-invoke guac-sync**: generate `guacamole_connections` entries from target services, run `guac-sync.py`. Non-blocking on failure.
 
 ## Reclassify Target
 
@@ -122,6 +123,22 @@ Read Obsidian engagement page and answer: targets (by classification), classific
 
 Cross-engagement: search by tags `#classification/<state>`, `#mitre/<T-id> #result/<outcome>`.
 
+## Sync Guacamole Connections (Guac-Sync)
+
+Auto-triggered after Add Targets (step 8), Reclassify → compromised, Archive Engagement (step 3). Manual: "guac-sync", "sync guac", "sync connections".
+
+Runs `scripts/guac-sync.py` to reconcile `guacamole_connections[]` in engagement YAML against live Guacamole state. Idempotent.
+
+**Auto-sync generates connection entries**: map target services to protocols (RDP/SSH/VNC), set `proxy:` from `socks_proxies[]` if target needs pivot, append to YAML, run sync.
+
+**Manual sync**: dry-run first (`--dry-run --verbose`), show operator, then run with `--group "<engagement-id>"`.
+
+**Prerequisites**: `SPOKE_KALI_HOST`, `GUACAMOLE_PORT`, `GUACAMOLE_ADMIN_PASSWORD` via `load-env.sh`. Kali spoke reachable. Guacamole stack running.
+
+**Non-blocking**: if Guacamole unreachable, warn and continue. Engagement state is authoritative.
+
+**Naming**: managed connections use `eng:` prefix (e.g. `eng:fw-target/rdp`). Manual Guacamole connections untouched.
+
 ## Cross-Session Resume
 
 1. Find most recent `engagements/*.yaml` (ask if multiple)
@@ -137,11 +154,12 @@ Cross-engagement: search by tags `#classification/<state>`, `#mitre/<T-id> #resu
 
 1. Set `status: archived`, `archived_at: <ISO-8601>` in YAML
 2. Move to `engagements/archive/<id>.yaml`
-3. Add `archived: true` to Obsidian frontmatter
-4. Add `#archived` tag to all engagement notes (do NOT delete content)
-5. Preserved: techniques/, vulnerabilities/, MITRE notes, accuracy tracker, archived YAML
-6. Warn about stale cache files in `llm-wiki/raw/providentia/` and `llm-wiki/raw/gitlab/`
-7. If "new engagement" / "clean slate": proceed to Create flow
+3. **Guac-sync cleanup**: mark all `guacamole_connections` as `status: removed`, run `guac-sync.py` to delete from Guacamole. Non-blocking on failure.
+4. Add `archived: true` to Obsidian frontmatter
+5. Add `#archived` tag to all engagement notes (do NOT delete content)
+6. Preserved: techniques/, vulnerabilities/, MITRE notes, accuracy tracker, archived YAML
+7. Warn about stale cache files in `llm-wiki/raw/providentia/` and `llm-wiki/raw/gitlab/`
+8. If "new engagement" / "clean slate": proceed to Create flow
 
 ## Documentation Pipeline — ENFORCED
 
