@@ -36,6 +36,15 @@ except ImportError:
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 RECORDING_PATH = "/opt/guacamole/recordings"
+_ALLOWED_SCHEMES = frozenset(("http", "https"))
+
+
+def _safe_urlopen(req: urllib.request.Request, *, timeout: int = 30):
+    parsed = urllib.parse.urlparse(req.full_url)
+    if parsed.scheme not in _ALLOWED_SCHEMES:
+        raise ValueError(f"Blocked URL scheme: {parsed.scheme!r}")
+    return urllib.request.urlopen(req, timeout=timeout)  # nosemgrep: dynamic-urllib-use-detected
+
 GUAC_DATA_SOURCE = "postgresql"
 CONNECTION_NAME_PREFIX = "eng:"
 
@@ -62,7 +71,7 @@ def api_request(
 
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with _safe_urlopen(req, timeout=30) as resp:
             content = resp.read()
             if content:
                 return json.loads(content)
@@ -86,7 +95,7 @@ def authenticate(base_url: str, username: str, password: str) -> str:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with _safe_urlopen(req, timeout=30) as resp:
             result = json.loads(resp.read())
             return result["authToken"]
     except (urllib.error.HTTPError, KeyError) as exc:
