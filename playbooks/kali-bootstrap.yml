@@ -36,8 +36,8 @@
             tuoni_admin_username: "{{ dotenv.TUONI_USERNAME | default('') }}"
             tuoni_admin_password: "{{ dotenv.TUONI_PASSWORD | default('') }}"
             tuoni_licence_key: "{{ dotenv.TUONI_LICENCE_KEY | default('') }}"
-            guacamole_db_password: "{{ dotenv.GUACAMOLE_DB_PASSWORD | default('changeme') }}"
-            guacamole_admin_password: "{{ dotenv.GUACAMOLE_ADMIN_PASSWORD | default('changeme') }}"
+            guacamole_db_password: "{{ dotenv.GUACAMOLE_DB_PASSWORD | default(omit) }}"
+            guacamole_admin_password: "{{ dotenv.GUACAMOLE_ADMIN_PASSWORD | default(omit) }}"
 
     - name: Copy hub SSH pubkey to playbook files if missing
       delegate_to: localhost
