@@ -12,6 +12,7 @@
   environment:
     SILENT: "1"
     TUONI_LICENCE_KEY: "{{ tuoni_licence_key }}"
+  no_log: true
   register: licence_result
   changed_when: true
   when: plugin_jars.matched == 0
