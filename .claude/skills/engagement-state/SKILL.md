@@ -1,6 +1,6 @@
 ---
 name: engagement-state
-description: "Create, update, query, resume, and archive engagement state. Primary state in Obsidian llm-wiki. Thin YAML gate file for existence check only. Triggers: 'engagement', 'state', 'resume engagement', 'what targets', 'new engagement', 'add target', 'record technique', 'what creds', 'archive engagement', 'clean slate', 'untested creds', 'creds from host', 'credential inventory', 'spray candidates', 'mark cred tested', 'reclassify target', 'mark target as', 'show confirmed targets', 'show unreachable targets', 'target status'."
+description: "Create, update, query, resume, and archive engagement state. Primary state in Obsidian llm-wiki. Thin YAML gate file for existence check only. Triggers: 'engagement', 'state', 'resume engagement', 'what targets', 'new engagement', 'add target', 'record technique', 'what creds', 'archive engagement', 'clean slate', 'untested creds', 'creds from host', 'credential inventory', 'spray candidates', 'mark cred tested', 'reclassify target', 'mark target as', 'show confirmed targets', 'show unreachable targets', 'target status', 'guac-sync', 'sync guac', 'sync connections', 'guacamole sync'."
 modes: [red-team, purple]
 ---
 
@@ -199,6 +199,10 @@ in the current message. Discovered hosts are NOT automatically in scope.
    ```
 7. Report: targets added as candidates, total scope count.
    Remind operator: targets need recon Phase 0 before they become `confirmed`.
+8. **Auto-invoke guac-sync**: generate `guacamole_connections` entries for new
+   targets based on known services (see Guac-Sync § Connection Entry Generation),
+   append to engagement YAML, then run `guac-sync.py` to create connections in
+   Guacamole. Non-blocking — if Guacamole unreachable, warn and continue.
 
 ### Reclassify Target
 
@@ -475,11 +479,14 @@ engagement starts from Providentia ground truth, not stale cached data.
 2. Set `status: archived` and `archived_at: <ISO-8601>` in gate YAML.
 3. Create `engagements/archive/` directory if it does not exist.
 4. Move `engagements/<id>.yaml` to `engagements/archive/<id>.yaml`.
-5. Update Obsidian engagement page: add `archived: true` to frontmatter.
-5. Obsidian tag update — for all notes tagged `#engagement/<id>`:
+5. **Guac-sync cleanup**: mark all `guacamole_connections` entries as
+   `status: removed` in the archived YAML, then run `guac-sync.py` to delete
+   managed connections from Guacamole. Non-blocking on failure.
+6. Update Obsidian engagement page: add `archived: true` to frontmatter.
+7. Obsidian tag update — for all notes tagged `#engagement/<id>`:
    - Add `#archived` tag via `obsidian_add_tags`.
    - Do NOT delete or modify note content. Technique knowledge persists.
-6. Preserved data (NOT touched during archive):
+8. Preserved data (NOT touched during archive):
    - `llm-wiki/wiki/techniques/` pages — these are cross-engagement learnings.
    - `llm-wiki/wiki/vulnerabilities/` pages — reusable vulnerability intel.
    - `Notes_Mitre_ATTack_Framework/` pages — MITRE cross-references.
@@ -487,19 +494,21 @@ engagement starts from Providentia ground truth, not stale cached data.
    - `engagements/archive/<id>.yaml` — technique scoring reads archived
      engagement data to compute cross-engagement success rates. See
      `technique-scoring` skill for orchestrator grounding.
-7. Cleared data (scoped to archived engagement only):
+9. Cleared data (scoped to archived engagement only):
    - Active engagement YAML removed from `engagements/` (moved to archive).
+   - Guacamole connections deleted (step 5).
    - `llm-wiki/raw/providentia/` and `llm-wiki/raw/gitlab/` cache files
      are stale — warn operator but do NOT auto-delete (operator may want
      to diff old vs new).
-8. If operator said "new engagement" or "clean slate", immediately proceed
-   to Create Engagement flow after archive completes.
-9. Report:
-   - Engagement `<id>` archived to `engagements/archive/<id>.yaml`
-   - N Obsidian notes tagged `#archived`
-   - Technique pages preserved: N
-   - Cache files flagged stale: N
-   - Ready for new engagement creation
+10. If operator said "new engagement" or "clean slate", immediately proceed
+    to Create Engagement flow after archive completes.
+11. Report:
+    - Engagement `<id>` archived to `engagements/archive/<id>.yaml`
+    - Guacamole connections removed: N
+    - N Obsidian notes tagged `#archived`
+    - Technique pages preserved: N
+    - Cache files flagged stale: N
+    - Ready for new engagement creation
 
 #### Staleness Guard
 
@@ -530,6 +539,86 @@ Trigger: "next steps", "plan next", "what's next", or end of session.
    - Prioritize by kill chain phase and opportunity
 3. Write updated YAML.
 4. At session end, remind operator of top 3 next steps.
+
+### Sync Guacamole Connections (Guac-Sync)
+
+Trigger: **automatic** after Add Targets, Reclassify Target (to `compromised`),
+or Archive Engagement. Also callable manually: "guac-sync", "sync guac",
+"sync connections", "guacamole sync".
+
+Keeps Guacamole connection inventory in lockstep with engagement targets.
+Runs `scripts/guac-sync.py` which reconciles `guacamole_connections[]` in
+engagement YAML against live Guacamole state via REST API. Idempotent.
+
+#### Auto-Sync Points
+
+| Event | Action |
+|-------|--------|
+| **Add Targets** (step 8) | Generate `guacamole_connections` entries for new targets, run guac-sync |
+| **Reclassify → compromised** | Add connection entries for newly-accessible protocols if not present, run guac-sync |
+| **Target removed** | Mark connection entries `status: removed`, run guac-sync |
+| **Archive Engagement** (step 5) | Mark all connections `status: removed`, run guac-sync to clean up Guacamole |
+
+#### Connection Entry Generation
+
+When auto-generating `guacamole_connections` entries for a new target:
+
+1. Query target services from Providentia/range-intel or Obsidian target page.
+2. Map services to Guacamole protocols:
+   - RDP (port 3389) → `protocol: rdp`
+   - SSH (port 22) → `protocol: ssh`
+   - VNC (port 5900) → `protocol: vnc`
+3. Build entry per accessible protocol:
+   ```yaml
+   guacamole_connections:
+     - hostname: <target>
+       protocol: <rdp|ssh|vnc>
+       ip: <target-ip>
+       port: <service-port>
+       cred_ref: null           # resolved later after cred-harvest
+       proxy: null               # set when SOCKS proxy available
+       recording: true
+       status: active
+   ```
+4. If target has known SOCKS proxy requirement (not directly reachable from
+   Kali), set `proxy:` to matching `socks_proxies[].id`.
+5. Write entries to engagement YAML `guacamole_connections[]`.
+
+#### Manual Sync Procedure
+
+1. Read engagement YAML `guacamole_connections[]`.
+2. Source environment: `source "$CLAUDE_PROJECT_DIR/scripts/lib/load-env.sh"`
+3. Run sync (dry-run first for operator review):
+   ```bash
+   python3 scripts/guac-sync.py engagements/<id>.yaml --dry-run --verbose
+   ```
+4. If operator approves (or auto-sync context), run without `--dry-run`:
+   ```bash
+   python3 scripts/guac-sync.py engagements/<id>.yaml --group "<engagement-id>"
+   ```
+5. `--group` creates a Guacamole connection group per engagement for organization.
+6. Report sync results: created, updated, deleted, unchanged counts.
+
+#### Prerequisites
+
+- Environment variables set (via `load-env.sh`): `SPOKE_KALI_HOST`,
+  `GUACAMOLE_PORT`, `GUACAMOLE_ADMIN_PASSWORD`
+- Kali spoke reachable (spoke-health gate must pass)
+- Guacamole stack running on Kali (port 8888 default)
+
+#### Connection Naming Convention
+
+Managed connections use prefix `eng:` — e.g., `eng:fw-target/rdp`.
+Only `eng:`-prefixed connections are managed by guac-sync. Manual connections
+in Guacamole are never touched.
+
+#### Error Handling
+
+- If Guacamole API unreachable: warn operator, skip sync, do NOT block
+  engagement operations. Guac-sync is best-effort — engagement state is
+  authoritative, Guacamole is a convenience layer.
+- If `guac-sync.py` exits non-zero: report error, continue engagement.
+  Operator can re-run manually later.
 
 ## Documentation Pipeline — ENFORCED GATES
 
@@ -733,3 +822,20 @@ already exists, or operator says "resume engagement".
 
 **Result:** Engagement context fully restored. Operator sees state summary and
 confirms "resume" or requests scope changes before kill-chain skills proceed.
+
+### GP-3: Sync Guacamole connections
+
+**When:** Operator says "guac-sync", "sync guac", "sync connections", or
+auto-triggered after Add Targets / Archive Engagement.
+
+**Steps:**
+
+1. Read gate YAML — extract `engagement_id` and engagement YAML path
+2. `source "$CLAUDE_PROJECT_DIR/scripts/lib/load-env.sh"` — load `SPOKE_KALI_HOST`, `GUACAMOLE_PORT`, `GUACAMOLE_ADMIN_PASSWORD`
+3. Dry-run first: `python3 scripts/guac-sync.py engagements/<id>.yaml --dry-run --verbose` — expect action list (CREATE/UPDATE/DELETE/OK)
+4. If manual trigger: show dry-run output to operator, await confirmation. If auto-trigger: proceed.
+5. Run sync: `python3 scripts/guac-sync.py engagements/<id>.yaml --group "<engagement-id>"` — expect sync actions applied
+6. Report: N created, N updated, N deleted, N unchanged
+
+**Result:** Guacamole connections match engagement YAML `guacamole_connections[]`.
+Operator can open connections via Guacamole web UI or T3 preview.
