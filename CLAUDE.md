@@ -50,6 +50,19 @@ When spawning T3 threads or subagents that write code:
 - PR consolidation: batch related changes into single PRs where possible to
   reduce operator review burden. One PR per logical feature, not per file.
 
+## Thread Monitoring Contract
+After every `t3_thread_launch`, `delegate_task`, or `create_threads`, master
+MUST call `t3_thread_wait` on the launched thread. No exceptions.
+- **Short threads (< 10min expected):** wait inline with `timeout: 300000`.
+- **Long-running threads:** wait with `timeout: 300000`, re-wait on timeout
+  until thread completes or fails.
+- **Parallel dispatches:** wait on each thread. Use sequential `t3_thread_wait`
+  calls or dispatch a monitoring batch.
+- **Report proactively:** report results to operator as threads complete.
+  Never wait for operator to ask "what's the status?"
+- **Hook enforcement:** `dispatch-wakeup-enforcer.sh` fires on every dispatch
+  tool call and injects a monitoring reminder. Treat it as mandatory.
+
 ## PR Review Bot (scheduled task, not loaded in base mode)
 Automated reviewer runs every 4h via T3 scheduled task. Separate session = objective.
 - **LOW RISK** (dependabot, docs-only, gitignore): auto-merge if CI green + no breaking changes.
