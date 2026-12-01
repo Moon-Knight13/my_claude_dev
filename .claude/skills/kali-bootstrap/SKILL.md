@@ -48,6 +48,13 @@ Test SSH authentication to Kali via the configured SSH alias:
 ssh -o BatchMode=yes -o ConnectTimeout=5 kali whoami
 ```
 
+**Post-deploy password challenge:** After a fresh catapult `host deploy`,
+the target may present an initial password challenge that blocks pubkey auth
+until completed interactively. Catapult pushes keys via vSphere guest
+operations, but the hub's `mcd_hub_frame` key is external to the inventory.
+Operator must log in manually first (Guacamole or vSphere console), then
+push the hub key with the oneliner below.
+
 If auth fails, distinguish **CTF kali (ours)** from **range kali (shared)**:
 
 #### CTF kali (our infrastructure)
