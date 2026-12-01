@@ -249,6 +249,15 @@
             "minLength": 1,
             "description": "Unique listener identifier used by persist-swarm for assignment"
           },
+          "tuoni_id": {
+            "type": ["integer", "null"],
+            "description": "Tuoni-side listener ID, populated after creation via tuoni_listener_create"
+          },
+          "profile": {
+            "type": "string",
+            "enum": ["operational", "sleeper", "lateral"],
+            "description": "Listener role: operational (short interval active ops), sleeper (long interval survival), lateral (agent-to-agent relay)"
+          },
           "type": {
             "type": "string",
             "enum": ["reverse_https", "reverse_http", "reverse_dns", "bind_smb", "bind_tcp"],

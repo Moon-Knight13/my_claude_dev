@@ -165,6 +165,8 @@ socks_proxies:
 listeners:
   # Primary HTTPS — operational agents
   - id: https-primary
+    tuoni_id: null
+    profile: operational
     type: reverse_https
     port: 443
     uris: ["/api/v2/telemetry", "/cdn/health", "/static/analytics.js"]
@@ -177,6 +179,8 @@ listeners:
 
   # SMB bind — lateral relay between agents (no external traffic)
   - id: smb-relay
+    tuoni_id: null
+    profile: lateral
     type: bind_smb
     pipe_name: "\\spoolss_alt"
     status: active
@@ -184,6 +188,8 @@ listeners:
 
   # DNS — sleeper beacon (requires commercial license)
   - id: dns-sleeper
+    tuoni_id: null
+    profile: sleeper
     type: reverse_dns
     domain: "telemetry.example.com"
     sleep: 300
@@ -192,6 +198,8 @@ listeners:
 
   # Disabled listener — kept for reference
   - id: http-backup
+    tuoni_id: null
+    profile: operational
     type: reverse_http
     port: 8080
     uris: ["/update-check"]
