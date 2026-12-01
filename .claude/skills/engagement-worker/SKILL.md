@@ -1,0 +1,237 @@
+---
+name: engagement-worker
+description: "Thread self-scheduling worker for graph-coordinated engagements. Claims intents via graph_claim, executes via appropriate skill, writes findings via graph_write, loops until no work remains. Use when thread is dispatched for multi-threaded engagement with engagement-graph MCP."
+modes: [red-team, purple, ctf, pentest]
+---
+
+# Engagement Worker — Self-Scheduling Thread
+
+Pull-based work distribution for multi-threaded engagements. Threads run this
+skill in a loop: claim intent, execute, write findings, repeat.
+
+**Master becomes planner, not dispatcher.** Threads self-schedule by pulling
+work from the engagement graph. Master generates follow-up intents when
+findings arrive.
+
+## When to use
+
+- Thread dispatched for a graph-coordinated engagement
+- engagement-graph MCP available with intents loaded
+- Master has called `graph_plan` and intents exist
+
+## Prerequisites
+
+- engagement-graph MCP connected
+- Engagement initialized (`graph_init` done)
+- Intents planned (`graph_plan` done)
+- Thread has a unique `worker_id` (use T3 thread ID or generated UUID)
+
+## Worker Loop
+
+```
+LOOP:
+  1. graph_claim(engagement_id, worker_id)
+     → intent claimed, or null (no work)
+
+  2. If null: check exit conditions (see below)
+
+  3. Execute claimed intent via appropriate skill:
+     - Map intent.technique to skill
+     - Pass intent target, OPSEC constraints
+     - Run skill to completion
+
+  4. graph_write(engagement_id, intent_id, findings)
+     → notification: replan_needed
+     → Master wakes, reads findings, generates follow-up intents
+
+  5. GOTO 1 (claim next intent)
+```
+
+## Technique-to-Skill Mapping
+
+When an intent is claimed, execute using the matching skill:
+
+| `intent.technique` | Skill to invoke | Notes |
+|--------------------|-----------------| ------|
+| `recon` | recon | Full Phase 0-4 recon |
+| `web-app-recon` | web-app-recon | Web application reconnaissance |
+| `initial-access` | initial-access | Exploitation + persist-swarm chain |
+| `web-app-exploit` | web-app-exploit | Web exploitation workflows |
+| `persist-swarm` | persist-swarm | Dual-beacon persistence |
+| `discovery` | discovery | Post-access host/network enum |
+| `cred-harvest` | cred-harvest | Credential extraction |
+| `lateral-move` | lateral-move | Move to next target |
+| `flag-hunt` | flag-hunt | CTF flag search |
+| `nmap-service-enum` | (inline) | nmap scan, write services to graph |
+| `nuclei-scan` | (inline) | nuclei-mcp scan, write vulns to graph |
+
+For techniques not in this table: execute inline using appropriate MCP tools
+and reference MCPs (hacktricks, cve, mitre). Write results via `graph_write`.
+
+## Intent Execution Protocol
+
+For each claimed intent:
+
+### 1. Read intent context
+
+```
+graph_read(engagement_id, query_type="intent_detail", intent_id=<id>)
+```
+
+Get: target details, OPSEC constraints, source (why created), dependencies.
+
+### 2. Read target state
+
+```
+graph_read(engagement_id, query_type="findings", asset_id=<target_id>)
+```
+
+Get: prior findings on this target from other workers. Avoid duplicate work.
+
+### 3. Respect OPSEC constraints
+
+From `intent.opsec`:
+- `max_rate` — request rate limit
+- `timing` — allowed time windows
+- `max_attempts` — credential attempt limits
+- Invoke `opsec-exploit-hygiene` and `opsec-cred-spray` guard skills as required
+
+### 4. Execute skill
+
+Invoke mapped skill with target context. Skill reads from and writes to
+Obsidian as normal. Worker additionally writes findings to engagement graph.
+
+### 5. Write findings
+
+```
+graph_write:
+  engagement_id: <id>
+  intent_id: <claimed intent>
+  finding_type: <vulnerability | credential | service | config | access>
+  title: <short summary>
+  severity: <critical | high | medium | low | info>
+  asset_id: <target asset>
+  data: {evidence, follow_up_intents: [...]}
+  worker_id: <this thread>
+  intent_status: done | failed
+```
+
+**Include `follow_up_intents` in data.** These are suggestions for master
+replanning — master reads them and decides whether to `graph_plan` new intents.
+
+Follow-up intent examples:
+- Recon finds SSH → suggest `initial-access` intent for SSH
+- Initial-access succeeds → suggest `persist-swarm`, `discovery` intents
+- Discovery finds domain creds → suggest `lateral-move` intents
+- web-app-recon finds SQLi → suggest `web-app-exploit` intent
+
+### 6. Write to Obsidian
+
+All findings ALSO written to Obsidian (dual write). Graph is for coordination,
+Obsidian is for narrative record. Use `/log-finding` for each result.
+
+## Exit Conditions
+
+Thread exits when ALL of these are true:
+
+1. `graph_claim` returns null (no unclaimed intents available)
+2. No other intents are in `claimed` status (no workers still executing)
+3. OR: 3 consecutive `graph_claim` returns null with 30-second waits between
+
+**Graceful exit:** Before exiting, write a summary finding:
+
+```
+graph_write:
+  finding_type: config
+  title: "Worker <id> completed — <N> intents executed"
+  data: {intents_executed: N, intents_failed: M, duration: "..."}
+```
+
+**Do NOT exit if:** Other workers are still executing (intents in `claimed`
+status). They may produce findings that trigger replanning with new intents.
+Wait and re-check after 30 seconds.
+
+## Master Replanning
+
+Master receives `replan_needed` notification from `graph_write`. Master does:
+
+1. `graph_read(engagement_id, query_type="findings")` — read new findings
+2. Check `data.follow_up_intents` from worker suggestions
+3. Decide which follow-up intents to create
+4. `graph_plan(engagement_id, intents)` — write new intents
+5. Workers automatically pick up new intents via `graph_claim`
+
+**Replanning target: within 60 seconds of finding notification.**
+
+Master ONLY plans. Master does NOT dispatch threads to specific intents.
+Threads self-schedule by claiming from the pool.
+
+## Thread Lifecycle
+
+```
+Master:
+  1. graph_init (seed targets)
+  2. pre-flight (Components 1-8, generates intents)
+  3. graph_plan (write intents from pre-flight)
+  4. Launch N worker threads, each running engagement-worker skill
+
+Worker threads (parallel, independent):
+  1. graph_claim → get intent
+  2. Execute intent via skill
+  3. graph_write → findings + follow-up suggestions
+  4. Loop back to claim
+  5. Exit when no work remains
+
+Master (reactive):
+  - Wakes on graph_write notifications
+  - Reads findings
+  - Generates follow-up intents via graph_plan
+  - Workers pick them up automatically
+```
+
+## Error Handling
+
+- **Skill fails mid-execution:** Write `intent_status: failed` via `graph_write`.
+  Include error details in `data`. Claim next intent — do not retry.
+- **engagement-graph MCP unreachable:** Attempt reconnect. After 3 failures,
+  report to master and exit gracefully.
+- **Intent target unreachable:** Write finding with `intent_status: failed`,
+  note unreachability. Master may reclassify target.
+- **Worker crash:** Intent stays in `claimed` status. Master detects stale
+  claims (claimed > 30 min without update) and can reset to `pending`.
+
+## Stale Claim Recovery
+
+Master periodically checks for stale claims:
+
+```
+graph_read(engagement_id, query_type="intents", status="claimed")
+```
+
+Intents claimed > 30 minutes without completion → master resets to `pending`:
+
+```sql
+UPDATE intents SET status = 'pending', claimed_by = NULL
+WHERE status = 'claimed' AND claimed_at < datetime('now', '-30 minutes')
+```
+
+This handles worker crashes without losing work.
+
+## Scaling
+
+- **5-10 threads:** Sweet spot for most engagements. Enough parallelism
+  without overwhelming target infrastructure.
+- **10+ threads:** For large environments. OPSEC concern: aggregate traffic
+  from many threads may trigger network IDS. Stagger thread starts.
+- **Thread count:** Master decides based on target count, available resources,
+  and OPSEC constraints from pre-flight risk assessment.
+
+## Comparison with Master-Dispatch Model
+
+| Aspect | Master-dispatch (current) | Graph self-scheduling (this) |
+|--------|--------------------------|------------------------------|
+| Bottleneck | Master wake latency (up to 3 min) | None — threads self-serve |
+| Thread idle time | Waits for master dispatch | Claims next intent immediately |
+| Master role | Dispatcher + planner | Planner only |
+| Scaling | Master context grows with threads | Constant — graph handles coordination |
+| Fault tolerance | Master crash stops all | Workers continue independently |

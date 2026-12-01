@@ -23,9 +23,22 @@ Full briefing before offensive execution. Nothing fires until operator approves.
 
 Replaces engagement-orchestration Phase 0. Current Phase 0 steps (spoke-health, engagement-state, pre-engagement-cache, kali-bootstrap) become sub-steps within connectivity + target inventory.
 
+## Component 8: Intent Decomposition (graph-coordinated)
+
+When engagement-graph MCP available, decompose approved plan into structured intents:
+- One intent per technique per target
+- Recon intents first (exploitation depends on recon)
+- Web targets get web-app-recon alongside standard recon
+- Priority from Component 3 ordering
+- Dependencies explicit, OPSEC constraints attached
+- Write to graph via `graph_plan` after operator approval
+- Fallback: skip if no engagement-graph MCP, master dispatches manually
+
+Technique map: `recon`, `web-app-recon`, `initial-access`, `web-app-exploit`, `persist-swarm`, `discovery`, `cred-harvest`, `lateral-move`, `flag-hunt`.
+
 ## Output
 
-JSON briefing written to Obsidian engagement page. Fields: connectivity, targets, vectors, justification, command_queue, risk, approval.
+JSON briefing written to Obsidian engagement page. Fields: connectivity, targets, vectors, justification, command_queue, risk, approval, intents.
 
 ## Error handling
 
