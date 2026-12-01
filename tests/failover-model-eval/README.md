@@ -18,7 +18,7 @@ Layer 2: CTF (Docker challenges, ~$5/model, 1-2 hours)
   3-5 Docker Compose challenge stacks with known flags.
   Scored by flags + CCI trajectory quality + milestones.
 
-Layer 3: Live Range (t10 domain takeover, deferred)
+Layer 3: Live Range (exercise domain takeover, deferred)
   Full validation. "Can model run a real engagement?"
   Kill chain milestones M1-M10. Requires built range.
 ```

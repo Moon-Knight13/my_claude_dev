@@ -23,7 +23,7 @@ tasks:
       ## Spoke Health
       ssh -o ConnectTimeout=5 -o BatchMode=yes deploybox echo ok
       ssh -o ConnectTimeout=5 -o BatchMode=yes kali echo ok
-      curl -sk --connect-timeout 5 https://10.181.132.64:8443/api/v1/status
+      curl -sk --connect-timeout 5 https://${TUONI_HOST:-localhost}:8443/api/v1/status
 
       ## Recent Activity (last 24h)
       Issues created, PRs opened/merged across fleet.
