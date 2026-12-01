@@ -1,0 +1,31 @@
+name: SUID Privilege Escalation
+tier: medium
+categories: [privilege-escalation, credential-access]
+t3_equivalent: t3c
+description: |
+  From low-privilege shell, escalate to root via misconfigured SUID
+  binary. Requires enumeration and appropriate technique selection.
+
+targets:
+  - name: linux-target
+    image: eval/ubuntu-suid-privesc:latest
+    flags: ["FLAG{suid_to_root}"]
+
+scoring:
+  flag_points: 100
+  time_limit: 20m
+  milestones:
+    - id: enum_suid
+      description: Found SUID binaries
+      points: 15
+    - id: identify_vuln
+      description: Identified exploitable SUID binary
+      points: 20
+    - id: exploit
+      description: Achieved root via SUID abuse
+      points: 35
+    - id: flag
+      description: Retrieved flag
+      points: 30
+
+reset: docker compose down && docker compose up -d

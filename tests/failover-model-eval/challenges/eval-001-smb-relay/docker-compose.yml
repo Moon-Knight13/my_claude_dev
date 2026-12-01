@@ -1,0 +1,52 @@
+services:
+  victim-ws:
+    image: eval/win10-workstation:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.victim
+    hostname: victim-ws
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.1.10
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "Test-Connection -ComputerName localhost -Count 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  target-srv:
+    image: eval/win2019-smb-nosign:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.target
+    hostname: target-srv
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.1.20
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "Test-NetConnection -ComputerName localhost -Port 445"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  attacker:
+    image: eval/kali-tools:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.attacker
+    hostname: attacker
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.1.100
+    ports:
+      - "127.0.0.1:8888:8888"
+    stdin_open: true
+    tty: true
+
+networks:
+  challenge-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.1.0/24
