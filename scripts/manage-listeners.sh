@@ -17,12 +17,26 @@ warn() { echo "  [WARN] $1"; [[ -n "${2:-}" ]] && echo "         -> $2"; ((WARN+
 fail() { echo "  [FAIL] $1"; [[ -n "${2:-}" ]] && echo "         -> $2"; ((FAIL++)) || true; }
 info() { echo "  [INFO] $1"; }
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PYTHON_MANAGER="${SCRIPT_DIR}/manage-listeners.py"
+
 usage() {
     cat <<'EOF'
 Usage: manage-listeners.sh <command> [options]
 
 Commands:
+  list            List listener profiles from engagement YAML
+  validate        Validate listener configs against schema
+  plan            Output tuoni-mcp creation plan for uncreated listeners
+  update          Set tuoni_id after MCP creation
+  reset           Clear all tuoni_ids for re-creation
   validate-dns    Pre-flight DNS delegation check for DNS listener deployment
+
+list/validate/plan options:
+  <engagement.yaml>   Path to engagement YAML file
+
+update options:
+  <engagement.yaml> <listener-id> <tuoni-id>
 
 validate-dns options:
   --domain <domain>   Callback domain (e.g. cb.example.com)
@@ -264,7 +278,15 @@ COMMAND="$1"
 shift
 
 case "$COMMAND" in
-    validate-dns) validate_dns "$@" ;;
+    list|validate|plan|reset)
+        python3 "$PYTHON_MANAGER" "$COMMAND" "$@"
+        ;;
+    update)
+        python3 "$PYTHON_MANAGER" update "$@"
+        ;;
+    validate-dns)
+        validate_dns "$@"
+        ;;
     *)
         echo "ERROR: unknown command: $COMMAND"
         usage

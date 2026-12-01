@@ -150,6 +150,8 @@ socks_proxies:
 # Optional section — omit to use default single-listener behavior.
 listeners:
   - id: https-primary
+    tuoni_id: null            # populated after tuoni_listener_create
+    profile: operational      # operational | sleeper | lateral
     type: reverse_https
     port: 443
     uris: ["/api/v2/telemetry", "/cdn/health"]
@@ -160,6 +162,8 @@ listeners:
     tls_cert: letsencrypt     # letsencrypt | self-signed | custom-pkcs12
     status: active            # active | planned | disabled
   - id: smb-relay
+    tuoni_id: null
+    profile: lateral
     type: bind_smb
     pipe_name: "\\spoolss_alt"
     status: active

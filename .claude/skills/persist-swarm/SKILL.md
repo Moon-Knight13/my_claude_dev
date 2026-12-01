@@ -113,6 +113,22 @@ Mechanisms must be:
 - Appropriate to privilege level
 - Quiet (low log generation, confirmed by `analyze_opsec_risk`)
 
+### Step 2b: Select listener by profile
+
+Read `listeners[]` from engagement YAML. Match beacon type to listener profile:
+
+| Beacon type | Listener profile | Fallback |
+|-------------|-----------------|----------|
+| Operational | `operational` | First active listener |
+| Sleeper | `sleeper` | `operational` with longer sleep override |
+
+Lateral relay listeners (`lateral` profile) are for agent-to-agent comms, not
+direct beacon callbacks. Use `manage-listeners.py list <engagement.yaml>` to
+see available listeners and their tuoni_ids.
+
+If no listener has `tuoni_id` set, run `manage-listeners.py plan` and create
+listeners via tuoni-mcp before deploying persistence.
+
 ### Step 3: Generate payloads
 
 Via tuoni-mcp (`tuoni_payload_create`), two payloads per host:
