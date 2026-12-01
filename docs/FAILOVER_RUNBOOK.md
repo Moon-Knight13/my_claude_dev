@@ -53,15 +53,18 @@ Also preserved:
 - All `.env` credentials
 - Tuoni C2 state (agents, listeners, in-flight commands)
 - Obsidian engagement state and findings
+- **Thread dispatch ledger** (`~/.failover-thread-ledger.json`) — every T3
+  thread dispatch with purpose, status, and results. The context briefing
+  script reads this automatically.
 
 ## What You Lose
 
-| Capability | Impact | Mitigation |
-|------------|--------|------------|
-| Claude conversation history | No memory of prior reasoning | Context briefing file reconstructs key state |
-| T3 thread orchestration | No parallel agent dispatch | Single-threaded work only |
-| Claude memory files | Operator preferences not loaded | Manual prompt guidance |
-| 1M token context window | 8192 tokens only | Keep prompts short and specific |
+| Capability | Impact | Recovery |
+|------------|--------|----------|
+| Claude conversation history | No memory of prior reasoning | `failover-context.sh` reconstructs from durable stores |
+| T3 thread orchestration | No parallel agent dispatch | Thread ledger shows what was in-flight; single-threaded work only |
+| Claude memory files | Operator preferences not loaded | Manual prompt guidance; memory files readable from filesystem |
+| 1M token context window | 8192 tokens only | Use `--compact` mode; keep prompts short |
 | Opus-grade reasoning | Weaker multi-step logic | Break complex tasks into single steps |
 | Mode system prompts | No mode-specific behavior | Manual system prompt in OpenCode config |
 
@@ -92,9 +95,35 @@ Also preserved:
 # 1. Terminate the RunPod pod (saves money immediately)
 scripts/failover.sh stop
 
-# 2. Resume Claude Code session
-# Your Obsidian wiki has all findings. Tuoni state is persistent.
-# Brief the new Claude session on what you did during failover.
+# 2. Resume Claude Code session — context auto-reconstructs
+# Obsidian wiki has all findings. Tuoni state is persistent.
+# Thread ledger shows what happened during failover.
+# Paste failover-context.sh output as first message for fastest rehydration.
+scripts/failover-context.sh | pbcopy
+```
+
+The new Claude session picks up memory files automatically. For faster
+rehydration, paste the context briefing as the first message — it includes
+engagement state, thread ledger, recent git activity, and suggested next actions.
+
+## Claude-to-Claude Session Handover
+
+The same tools work for normal session handover (not just failover):
+
+```bash
+# Generate briefing for the next session
+scripts/failover-context.sh --output /tmp/handover.md
+
+# Or compact version for pasting
+scripts/failover-context.sh --compact
+```
+
+Thread ledger entries persist across sessions. New Claude session can read
+`~/.failover-thread-ledger.json` to understand prior dispatch history.
+The `brief` subcommand gives a formatted summary:
+
+```bash
+scripts/thread-ledger.sh brief
 ```
 
 ## Cost Reference
