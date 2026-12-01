@@ -216,6 +216,77 @@ SCOPE EXCLUSIONS:
 
 ---
 
+### Component 8: Intent Decomposition (Graph-Coordinated Engagements)
+
+**When engagement-graph MCP is available**, decompose the approved flight plan
+into structured intents for multi-threaded execution.
+
+Each attack vector from Component 3 becomes one or more intents. Intents are
+machine-readable work units that threads claim and execute independently.
+
+**Intent generation rules:**
+
+1. **One intent per technique per target.** A host with 3 vectors gets 3 intents.
+2. **Recon intents first.** Every target gets a `recon` intent (Phase 0+1) before
+   any exploitation intent. Exploitation intents depend on recon completion.
+3. **Web targets get web-app-recon.** HTTP/HTTPS services trigger `web-app-recon`
+   intent alongside standard recon.
+4. **Priority from Component 3 ordering.** High-confidence, low-OPSEC vectors
+   get lower priority numbers (higher priority).
+5. **Dependencies explicit.** Exploitation depends on recon. Lateral depends on
+   initial-access. Privesc depends on foothold.
+6. **OPSEC constraints attached.** Rate limits, timing windows, max attempts
+   embedded in each intent's `opsec` field.
+
+**Intent schema:**
+
+```json
+{
+  "id": "intent-<12hex>",
+  "target_id": "<asset ID from graph>",
+  "technique": "<skill or technique name>",
+  "priority": 1,
+  "depends_on": ["intent-<parent>"],
+  "opsec": {
+    "max_rate": "T3",
+    "timing": "business_hours",
+    "max_attempts": 5
+  },
+  "source": "<why this intent was created>"
+}
+```
+
+**Technique name conventions** (map to skills):
+
+| Intent technique | Executed by |
+|-----------------|-------------|
+| `recon` | recon skill |
+| `web-app-recon` | web-app-recon skill |
+| `initial-access` | initial-access skill |
+| `web-app-exploit` | web-app-exploit skill |
+| `persist-swarm` | persist-swarm skill |
+| `discovery` | discovery skill |
+| `cred-harvest` | cred-harvest skill |
+| `lateral-move` | lateral-move skill |
+| `flag-hunt` | flag-hunt skill |
+
+**Execution flow:**
+
+1. After operator approval (Component 7), generate intents from approved vectors
+2. Write intents to engagement graph via `graph_plan`
+3. Present intent list to operator for final review
+4. Operator can modify/reject individual intents
+5. Approved intents immediately available for thread claiming via `graph_claim`
+
+**Fallback when engagement-graph MCP unavailable:**
+
+Skip this component. Pre-flight output remains the prose flight plan from
+Components 1-7. Master dispatches threads manually as before.
+
+**Store result as:** `intents` section of the briefing (array of intent objects).
+
+---
+
 ## Integration with engagement-orchestration
 
 This skill replaces the current Phase 0 sequence. engagement-orchestration
@@ -252,7 +323,18 @@ The complete briefing is a JSON object:
   "justification": { "summary": "...", "target_rationale": [...] },
   "command_queue": { "commands": [...], "noise_estimate": "..." },
   "risk": { "overall": "MEDIUM", "details": "..." },
-  "approval": "execute_all | review_each | skip_critical | modify | abort"
+  "approval": "execute_all | review_each | skip_critical | modify | abort",
+  "intents": [
+    {
+      "id": "intent-<hex>",
+      "target_id": "<asset-id>",
+      "technique": "<skill-name>",
+      "priority": 1,
+      "depends_on": [],
+      "opsec": {},
+      "source": "<reason>"
+    }
+  ]
 }
 ```
 
