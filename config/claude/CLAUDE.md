@@ -2,14 +2,14 @@
 
 This file is deployed to `~/.claude/CLAUDE.md` by `setup-day0.sh` and applies
 to all Claude sessions on this machine. Rules are sourced from the Outline wiki
-at wiki.crp.cr14.net — Range Development collection. Full rule text is
-available via the `outline-readonly` MCP server tools.
+at the range wiki instance (`$RANGE_DOMAIN`) — Range Development collection.
+Full rule text is available via the `outline-readonly` MCP server tools.
 
 ## Architecture Principles
 
 The Cyber Range has two zones. **The security of the Control Zone is paramount.**
 
-- **Control Zone** ("clean"): CRP systems, domain `crp.cr14.net`, out-of-game.
+- **Control Zone** ("clean"): CRP systems, control-zone domain, out-of-game.
   vCenter folders `RANGE_CORE` / `RANGE_CORE_NETWORKS`.
 - **Exercise Zone** ("dirty"): live-fire exercise systems, range TLD, in-game.
   vCenter folders `RANGE` / `RANGE_NETWORKS`.
@@ -45,7 +45,7 @@ Requirement terms (MUST, SHOULD, MAY, etc.) follow RFC 2119.
 ### Networks (NET)
 - **NET-001:** vCenter network segment changes MUST be approved through change management.
 - **NET-003:** All multi-homed endpoints MUST be approved through change management.
-- **NET-006/007:** DNS changes for range domains and crp.cr14.net MUST go through change management.
+- **NET-006/007:** DNS changes for range domains and control-zone domain MUST go through change management.
 
 ### Automation and API (API)
 - **API-001:** vCenter API/PowerCLI MUST NOT be used for custom automation unless authorised by CR14 via Dev Tech Lead.

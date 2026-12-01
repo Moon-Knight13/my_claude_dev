@@ -36,9 +36,9 @@ if [[ -z "$TEAM" ]]; then
     cat <<'USAGE'
 Usage: ctp-deploy-range <team> [deploy|status|<stage>]
 
-  ctp-deploy-range t10              show what's deployed vs pending
-  ctp-deploy-range t10 deploy       deploy everything pending, in order
-  ctp-deploy-range t10 infra        deploy just infra stage
+  ctp-deploy-range <team>              show what's deployed vs pending
+  ctp-deploy-range <team> deploy       deploy everything pending, in order
+  ctp-deploy-range <team> infra        deploy just infra stage
 USAGE
     exit 1
 fi
@@ -46,7 +46,7 @@ fi
 CONTAINER="${CTP_CONTAINER:-catapult-$(id -un)}"
 WORKDIR="${CTP_INVENTORY:-/srv/inventories/range}"
 
-ALLOWED_TEAMS="t10"
+ALLOWED_TEAMS="${RANGE_TEAM:-exercise}"
 if [[ " $ALLOWED_TEAMS " != *" $TEAM "* ]]; then
     echo "!! team '$TEAM' not allowed ($ALLOWED_TEAMS). Edit ALLOWED_TEAMS in $0 if approved." >&2
     exit 1

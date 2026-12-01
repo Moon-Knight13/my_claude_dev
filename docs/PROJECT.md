@@ -56,7 +56,7 @@ Spoke setup uses two independent layers:
 
 | Layer | Owner | What |
 |-------|-------|------|
-| **Catapult/Providentia** | Range/DCM | Base box: OS, networking, packages |
+| **Catapult/Providentia** | Range | Base box: OS, networking, packages |
 | **Harness Ansible** | This repo (`playbooks/`) | Operator overlay: C2, tools, keys, services |
 
 Ansible runs from the **hub (frame)**, targeting spokes as inventory hosts.

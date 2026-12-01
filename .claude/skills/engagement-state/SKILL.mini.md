@@ -49,7 +49,7 @@ Record results in Obsidian `## Preflight`.
 
 ## Create Engagement
 
-1. Ask operator for engagement ID (slug, e.g. `ex01-t10-nov2026`)
+1. Ask operator for engagement ID (slug, e.g. `ex01-team01-nov2026`)
 2. Read `.env` for `OPERATOR_CALLSIGN`, `OPERATOR_TEAM`
 3. `tuoni_agents_list` for agent inventory
 4. Write gate YAML `engagements/<id>.yaml`: engagement_id, mode, type (black-box optional), team, environment, status: active, wiki_page pointer, exclusions

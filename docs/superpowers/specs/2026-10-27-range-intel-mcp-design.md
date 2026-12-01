@@ -6,7 +6,7 @@
 
 ## Intent
 
-An AI-orchestrated red team session begins with "target t10" — the operator
+An AI-orchestrated red team session begins with "target &lt;team&gt;" — the operator
 names a team, not a list of IPs. Today the orchestrator has no way to resolve
 that intent into concrete targets. The operator must manually supply IPs, guess
 at services, and correlate vulnerabilities from separate documentation.
@@ -26,8 +26,8 @@ it with live targeting data.
 
 ### What success looks like
 
-Operator says "target t10, go after the file server." Orchestrator:
-1. Calls `range_targets("<env>", 10)` — gets the host at its allocated IP
+Operator says "target &lt;team&gt;, go after the file server." Orchestrator:
+1. Calls `range_targets("<env>", <team_nr>)` — gets the host at its allocated IP
 2. Sees vuln manifest: known weaknesses, ports, exploitation steps
 3. Picks highest-value vector and issues commands via C2 MCP
 4. Never touches a plugin's source code to achieve this

@@ -41,8 +41,9 @@ is_silent()   { [[ -z "$1" ]]; }
 # read -r preserves backslashes literally: \. stays as two chars \ and .
 to_ip() { printf '%s' "$1" | sed 's/\\\././g' | sed 's/\[0-9\]{1,3}/'"$2"'/g'; }
 to_word() { printf '%s' "$1" | sed 's/\\b//g'; }
+to_domain() { printf '%s' "$1" | sed 's/\\b//g; s/\\\././g; s/\^//g; s/\$//g'; }
 
-RANGE_IP_1="" RANGE_IP_2="" HOMELAB_IP="" HOMELAB_DEVICE=""
+RANGE_IP_1="" RANGE_IP_2="" RANGE_DOMAIN="" HOMELAB_IP="" HOMELAB_DEVICE=""
 current_section=""
 while IFS= read -r line; do
     [[ -z "$line" || "$line" == \#* ]] && continue
@@ -54,6 +55,8 @@ while IFS= read -r line; do
                 RANGE_IP_1="$(to_ip "$line" 42)"
             elif [[ -z "$RANGE_IP_2" && "$line" == '172\.'* ]]; then
                 RANGE_IP_2="$(to_ip "$line" 3)"
+            elif [[ -z "$RANGE_DOMAIN" && "$line" != [0-9]* && "$line" == *'\.'*'\.'* ]]; then
+                RANGE_DOMAIN="$(to_domain "$line")"
             fi
             ;;
         homelab)
@@ -99,10 +102,14 @@ has_warning "$OUT" && ok "range IP 1 in Bash: warned" || bad "range IP 1 in Bash
 OUT="$(run_hook "homelab" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ssh user@$RANGE_IP_2\"}}")"
 has_warning "$OUT" && ok "range IP 2 in Bash: warned" || bad "range IP 2 in Bash: no warning"
 
-OUT="$(run_hook "homelab" '{"tool_name":"Bash","tool_input":{"command":"curl dcm27-rt.crp.cr14.net"}}')"
-has_warning "$OUT" && ok "range hostname in Bash: warned" || bad "range hostname in Bash: no warning"
+if [[ -n "$RANGE_DOMAIN" ]]; then
+    OUT="$(run_hook "homelab" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"curl host27-rt.${RANGE_DOMAIN}\"}}")"
+    has_warning "$OUT" && ok "range hostname in Bash: warned" || bad "range hostname in Bash: no warning"
+else
+    echo " SKIP range hostname in Bash: no domain pattern in config"; ((PASS++)) || true
+fi
 
-OUT="$(run_hook "homelab" "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"/tmp/test.yml\",\"content\":\"target: $RANGE_IP_1\\nhost: dcm15-ws\"}}")"
+OUT="$(run_hook "homelab" "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"/tmp/test.yml\",\"content\":\"target: $RANGE_IP_1\\nhost: host15-ws\"}}")"
 has_warning "$OUT" && ok "range IP in Write: warned" || bad "range IP in Write: no warning"
 
 OUT="$(run_hook "homelab" '{"tool_name":"Edit","tool_input":{"file_path":"/tmp/test.sh","new_string":"connect to tuoni agent","old_string":"placeholder"}}')"
@@ -151,8 +158,12 @@ is_silent "$OUT" && ok "homelab data in homelab_planning: silent" || bad "homela
 OUT="$(run_hook "red-team" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ping $RANGE_IP_1\"}}")"
 is_silent "$OUT" && ok "range IP in red-team: silent (expected context)" || bad "range IP in red-team triggered: $OUT"
 
-OUT="$(run_hook "green-dev" '{"tool_name":"Bash","tool_input":{"command":"ssh dcm15-ws.crp.cr14.net"}}')"
-is_silent "$OUT" && ok "range hostname in green-dev: silent (expected)" || bad "range hostname in green-dev triggered: $OUT"
+if [[ -n "$RANGE_DOMAIN" ]]; then
+    OUT="$(run_hook "green-dev" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ssh host15-ws.${RANGE_DOMAIN}\"}}")"
+    is_silent "$OUT" && ok "range hostname in green-dev: silent (expected)" || bad "range hostname in green-dev triggered: $OUT"
+else
+    echo " SKIP range hostname in green-dev: no domain pattern in config"; ((PASS++)) || true
+fi
 
 # ── Non-git Bash in non-homelab mode: homelab IP no warning ──────────────────
 

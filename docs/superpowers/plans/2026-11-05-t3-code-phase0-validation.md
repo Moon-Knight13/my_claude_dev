@@ -372,7 +372,7 @@ disappears entirely. This is why option (a) is preferred.
 
 Three DNS layers competing via systemd-resolved:
 - ProtonVPN DNS: default resolver (all queries not matched by others)
-- Work VPN DNS: range domains (crp.cr14.net, range TLD) via resolvectl
+- Work VPN DNS: range domains (example.range.local, range TLD) via resolvectl
 - Tailscale MagicDNS: tailnet names (*.ts.net) via resolvectl
 
 systemd-resolved handles split DNS natively — each link gets its own
@@ -388,7 +388,7 @@ plus `tailscale up` to re-register MagicDNS.
 resolvectl status  # show per-link DNS config
 # Should see: proton* link (Proton DNS), work VPN link (range DNS),
 # tailscale0 link (MagicDNS) or no tailscale link if userspace mode
-resolvectl query some-host.crp.cr14.net  # range DNS
+resolvectl query some-host.example.range.local  # range DNS
 resolvectl query $(hostname).ts.net      # Tailscale MagicDNS
 curl -s https://api.ipify.org            # should show Proton exit IP
 ```
