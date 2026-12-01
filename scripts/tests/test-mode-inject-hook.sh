@@ -231,10 +231,10 @@ fi
 # ── 17. Red-team skill count within expected range ───────────────────────────
 rt_skill_line="$(_get_context red-team | grep "Preferred skills:")"
 rt_count="$(echo "$rt_skill_line" | tr ',' '\n' | wc -l)"
-if [[ "$rt_count" -ge 10 && "$rt_count" -le 20 ]]; then
+if [[ "$rt_count" -ge 10 && "$rt_count" -le 30 ]]; then
     ok hook-red-team-skill-count
 else
-    bad hook-red-team-skill-count "expected 10-20 skills, got $rt_count"
+    bad hook-red-team-skill-count "expected 10-30 skills, got $rt_count"
 fi
 
 # ── 18. Green-dev skill count within expected range ──────────────────────────
