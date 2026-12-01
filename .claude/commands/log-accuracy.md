@@ -12,8 +12,8 @@ engagement flow.
 ## Arguments
 
 $ARGUMENTS — What was wrong with Providentia data (e.g. "sqli_login broken on
-t10 — service not deployed", "rsh_service listed on t05 but port closed",
-"authless_rdp on t03 actually requires auth").
+exercise — service not deployed", "rsh_service listed but port closed",
+"authless_rdp actually requires auth").
 
 ## Instructions
 

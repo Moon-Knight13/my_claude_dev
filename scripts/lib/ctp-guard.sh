@@ -116,7 +116,7 @@ ctp_container() {
 
 # ctp_inventory_path — the inventory path inside the container.
 ctp_inventory_path() {
-    printf '%s' "${CTP_INVENTORY_PATH:-/srv/inventories/dcm/inventory/}"
+    printf '%s' "${CTP_INVENTORY_PATH:-/srv/inventories/range/inventory/}"
 }
 
 # --- live team query ---------------------------------------------------------

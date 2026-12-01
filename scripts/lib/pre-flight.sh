@@ -199,7 +199,7 @@ _check_spoke_kali() {
 _check_range_dns() {
     local dns1="172.21.19.11"
     local dns2="172.21.19.12"
-    local test_domain="${RANGE_DNS_TEST_DOMAIN:-git.crp.cr14.net}"
+    local test_domain="${RANGE_DNS_TEST_DOMAIN:-git.example.range.local}"
     local ms
     if ms="$(_tcp_probe "$dns1" 53 2)"; then
         _add_check "range-dns-primary" "ok" "$ms" "$dns1:53"

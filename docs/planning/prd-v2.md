@@ -201,7 +201,7 @@ Cross-cutting features that every mode relies on.
 
 **FR-H1:** Guard stack — commit guard (warn-only), safety guard (destructive action gate), git guard (destructive git ops), PII/IP path guard. All installed at user scope, active in every mode, fail-closed.
 
-**FR-H2:** MCP server management — load/unload MCP servers per mode configuration. Mode template defines which servers are active. Routing rule: GitLab MCP active in range-connected modes (green-dev, red-team, purple) for git.crp.cr14.net. GitHub MCP active in platform-ops, red-dev, and any GitHub-hosted work.
+**FR-H2:** MCP server management — load/unload MCP servers per mode configuration. Mode template defines which servers are active. Routing rule: GitLab MCP active in range-connected modes (green-dev, red-team, purple) for the range GitLab instance. GitHub MCP active in platform-ops, red-dev, and any GitHub-hosted work.
 
 **FR-H3:** Cross-session state — engagement YAML file persists between sessions with structured sections per mode (targets, access, findings, handoff notes). Tuoni Discovery queried fresh (never cached) — authoritative for live C2 state. Obsidian vault for human-readable documentation only, not agent-to-agent handoff.
 

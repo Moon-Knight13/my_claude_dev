@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Bind range DNS servers to DCM interface.
+# Bind range DNS servers to range VPN interface.
 # Must run after each reboot or VPN reconnect — resolvectl settings are ephemeral.
 # Persistent fix: add [Resolve] entries via systemd-networkd or NetworkManager dispatcher.
 set -euo pipefail
 
-IFACE="DCM"
-DNS1="172.21.19.11"
-DNS2="172.21.19.12"
-DOMAIN="crp.cr14.net"
+IFACE="${RANGE_IFACE:-range}"
+DNS1="${RANGE_DNS1:-172.21.19.11}"
+DNS2="${RANGE_DNS2:-172.21.19.12}"
+DOMAIN="${RANGE_DOMAIN:-example.range.local}"
 TEST_HOST="git.${DOMAIN}"
 
 if ! ip link show "$IFACE" &>/dev/null; then

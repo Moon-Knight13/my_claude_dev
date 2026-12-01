@@ -127,7 +127,7 @@ table, gate timestamp.
 Trigger: operator says "new engagement", "start engagement", or no engagement
 exists when entering red-team/purple/red-dev mode.
 
-1. Ask operator for engagement ID (short slug, e.g. `ex01-t10-nov2026`).
+1. Ask operator for engagement ID (short slug, e.g. `ex01-team01-nov2026`).
 2. Read `.env` for `OPERATOR_CALLSIGN` and `OPERATOR_TEAM`.
 3. Query `tuoni_agents_list` for current agent inventory.
 4. Write thin YAML gate file `engagements/<id>.yaml`:
@@ -793,7 +793,7 @@ red-team/purple mode with no existing engagement YAML.
 
 **Steps:**
 
-1. Ask operator for engagement ID (short slug, e.g. `ex01-t10-nov2026`)
+1. Ask operator for engagement ID (short slug, e.g. `ex01-team01-nov2026`)
 2. `source "$CLAUDE_PROJECT_DIR/scripts/lib/load-env.sh"` — read `OPERATOR_CALLSIGN` and `OPERATOR_TEAM` from env
 3. Call `tuoni_agents_list` — expect agent inventory (confirms tuoni-mcp connectivity + captures self-agent ID)
 4. Write thin gate YAML to `engagements/<id>.yaml` — fields: `engagement_id`, `mode`, `team`, `environment`, `status: active`, `wiki_page` pointer, `exclusions`
