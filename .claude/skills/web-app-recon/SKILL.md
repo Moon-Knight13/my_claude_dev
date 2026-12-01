@@ -1,7 +1,7 @@
 ---
 name: web-app-recon
 description: "Web application reconnaissance skill. Technology fingerprinting, path enumeration, parameter discovery, auth analysis, and Nuclei-targeted scanning. Use when target exposes HTTP/HTTPS services and operator says 'web recon', 'web app', 'enumerate web', or recon skill identifies web service."
-modes: [red-team, purple, ctf, pentest]
+modes: [red-team, purple, ctf, pentest, red-dev]
 ---
 
 # Web Application Reconnaissance
@@ -16,7 +16,7 @@ pentesting as a primary workflow alongside network/host-focused operations.
 - Recon skill identifies web service and hands off for deeper enumeration
 - Graph intent technique matches: `web-app-recon`, `web-recon`, `http-enum`
 
-Active in: **red-team**, **purple**, **ctf**, **pentest** modes.
+Active in: **red-team**, **purple**, **ctf**, **pentest**, **red-dev** modes.
 
 ## Entry criteria
 
