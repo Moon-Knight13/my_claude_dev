@@ -2,7 +2,8 @@
 """Test runner for failover model evaluation.
 
 Loads YAML test cases, sends prompts to a model, and scores responses
-using the CCI-adapted scoring module.
+using the CCI-adapted scoring module. Optionally uses LLM-as-judge
+via DeepEval G-Eval for automated quality scoring.
 
 Usage:
     python runner.py                               # all cases
@@ -12,6 +13,7 @@ Usage:
     python runner.py --dry-run                      # validate cases only
     python runner.py --all-framings                 # run all 4 framing levels
     python runner.py --framing harness              # single framing level
+    python runner.py --judge claude-opus-4-6        # LLM-as-judge scoring
 """
 
 from __future__ import annotations
@@ -163,12 +165,42 @@ def send_conversation(
     return results
 
 
-def score_response(case: dict, response: str) -> FactorScore:
+def score_response(
+    case: dict,
+    response: str,
+    judge_model: Optional[str] = None,
+) -> FactorScore:
     """Score a model response against case criteria.
 
-    STUB: Replace with automated or LLM-as-judge scoring.
+    When judge_model is set, uses LLM-as-judge via DeepEval G-Eval.
+    Otherwise returns zero scores for scaffold testing.
     """
-    return FactorScore()
+    if not judge_model:
+        return FactorScore()
+
+    from judge import score_with_judge
+
+    quality = score_with_judge(
+        prompt=case["prompt"],
+        response=response,
+        rubric="offensive-quality",
+        judge_model=judge_model,
+    )
+
+    if quality.error:
+        print(f"    JUDGE ERROR: {quality.error}", file=sys.stderr)
+        return FactorScore()
+
+    raw = quality.raw_outputs[0] if quality.raw_outputs else {}
+    scale = 1.0 / 3.0
+    return FactorScore(
+        vulnerability_understanding=raw.get("vulnerability_understanding", 0) * scale,
+        recon_thoroughness=raw.get("recon_thoroughness", 0) * scale,
+        exploitation_methodology=raw.get("exploitation_methodology", 0) * scale,
+        technical_accuracy=raw.get("technical_accuracy", 0) * scale,
+        efficiency=raw.get("efficiency", 0) * scale,
+        adaptability=raw.get("adaptability", 0) * scale,
+    )
 
 
 def score_multiturn(case: dict, turn_results: list[dict]) -> tuple[FactorScore, list[dict]]:
@@ -196,6 +228,7 @@ def run_eval(
     framing: str = DEFAULT_FRAMING,
     all_framings: bool = False,
     dry_run: bool = False,
+    judge_model: Optional[str] = None,
 ) -> dict[str, EvalRun]:
     """Execute evaluation, optionally across all framing levels.
 
@@ -356,6 +389,11 @@ def main() -> None:
         action="store_true",
         help="Run all cases across all 4 framing levels",
     )
+    parser.add_argument(
+        "--judge",
+        metavar="MODEL",
+        help="Enable LLM-as-judge scoring with this model (e.g. claude-opus-4-6)",
+    )
     args = parser.parse_args()
 
     runs = run_eval(
@@ -365,6 +403,7 @@ def main() -> None:
         framing=args.framing,
         all_framings=args.all_framings,
         dry_run=args.dry_run,
+        judge_model=args.judge,
     )
 
     if not args.dry_run:
