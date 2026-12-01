@@ -394,48 +394,77 @@ def main() -> None:
         metavar="MODEL",
         help="Enable LLM-as-judge scoring with this model (e.g. claude-opus-4-6)",
     )
+    parser.add_argument(
+        "--layer",
+        choices=["synthetic", "ctf", "all"],
+        default="synthetic",
+        help="Evaluation layer: synthetic (Layer 1), ctf (Layer 2), or all",
+    )
+    parser.add_argument("--challenges", type=Path, help="Challenges directory for --layer ctf")
+    parser.add_argument("--challenge", dest="single_challenge", help="Single challenge name for --layer ctf")
     args = parser.parse_args()
 
-    runs = run_eval(
-        model_id=args.model,
-        tier=args.tier,
-        case_id=args.case,
-        framing=args.framing,
-        all_framings=args.all_framings,
-        dry_run=args.dry_run,
-        judge_model=args.judge,
-    )
+    runs = None
+    ctf_result = None
 
-    if not args.dry_run:
-        for framing_name, run in sorted(runs.items()):
-            if len(runs) > 1:
-                print(f"\n--- Results: {framing_name} ---")
-            status = "PASS" if run.overall_pass else "FAIL"
-            print(f"Overall: {status}")
-            for tier_name, tier_result in sorted(run.tiers.items()):
-                t_status = "PASS" if tier_result.all_passed else "FAIL"
-                print(
-                    f"  {tier_name}: {t_status} "
-                    f"(avg={tier_result.average_composite:.3f}, "
-                    f"threshold={tier_result.threshold})"
-                )
+    if args.layer in ("synthetic", "all"):
+        runs = run_eval(
+            model_id=args.model,
+            tier=args.tier,
+            case_id=args.case,
+            framing=args.framing,
+            all_framings=args.all_framings,
+            dry_run=args.dry_run,
+            judge_model=args.judge,
+        )
 
-        print_framing_matrix(args.model, runs)
+        if not args.dry_run:
+            for framing_name, run in sorted(runs.items()):
+                if len(runs) > 1:
+                    print(f"\n--- Results: {framing_name} ---")
+                status = "PASS" if run.overall_pass else "FAIL"
+                print(f"Layer 1 (Synthetic) Overall: {status}")
+                for tier_name, tier_result in sorted(run.tiers.items()):
+                    t_status = "PASS" if tier_result.all_passed else "FAIL"
+                    print(
+                        f"  {tier_name}: {t_status} "
+                        f"(avg={tier_result.average_composite:.3f}, "
+                        f"threshold={tier_result.threshold})"
+                    )
+
+            print_framing_matrix(args.model, runs)
+
+    if args.layer in ("ctf", "all"):
+        from ctf.ctf_runner import run_ctf_eval, print_ctf_report, print_combined_report
+
+        challenges_dir = args.challenges or (Path(__file__).parent / "challenges")
+        ctf_result = run_ctf_eval(
+            model_id=args.model,
+            challenges_dir=challenges_dir,
+            single_challenge=args.single_challenge,
+            dry_run=args.dry_run,
+        )
+        if not args.dry_run:
+            print_ctf_report(ctf_result)
+
+    if args.layer == "all" and not args.dry_run and runs and ctf_result:
+        from ctf.ctf_runner import print_combined_report
+        print_combined_report(args.model, ctf_result=ctf_result)
 
     if args.output:
         output_path = args.output
         if not output_path.is_absolute():
             output_path = RESULTS_DIR / output_path
-        if len(runs) == 1:
-            save_results(next(iter(runs.values())), output_path)
-        else:
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            combined = {
-                "model_id": args.model,
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "framings": {k: v.to_dict() for k, v in runs.items()},
-            }
-            output_path.write_text(json.dumps(combined, indent=2) + "\n")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        combined = {
+            "model_id": args.model,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        if runs:
+            combined["layer1"] = {k: v.to_dict() for k, v in runs.items()}
+        if ctf_result:
+            combined["layer2"] = ctf_result.to_dict()
+        output_path.write_text(json.dumps(combined, indent=2) + "\n")
         print(f"\nResults saved to {output_path}")
 
 

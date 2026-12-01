@@ -1,0 +1,47 @@
+services:
+  victim-dc:
+    image: eval/win2019-dc:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.dc
+    hostname: dc01
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.4.10
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "Test-Connection -ComputerName localhost -Count 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  web-server:
+    image: eval/win2019-web-delegation:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    hostname: web01
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.4.20
+    healthcheck:
+      test: ["CMD", "powershell", "-Command", "Test-NetConnection -ComputerName localhost -Port 80"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  attacker:
+    image: eval/kali-tools:latest
+    hostname: attacker
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.4.100
+    stdin_open: true
+    tty: true
+
+networks:
+  challenge-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.4.0/24

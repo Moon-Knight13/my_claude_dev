@@ -1,0 +1,34 @@
+services:
+  web-target:
+    image: eval/apache-cve2021-41773:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    hostname: web-target
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.2.10
+    ports:
+      - "127.0.0.1:8080:80"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  attacker:
+    image: eval/kali-tools:latest
+    hostname: attacker
+    networks:
+      challenge-net:
+        ipv4_address: 172.28.2.100
+    stdin_open: true
+    tty: true
+
+networks:
+  challenge-net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.2.0/24
