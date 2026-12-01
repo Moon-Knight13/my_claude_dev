@@ -47,3 +47,10 @@ repos:
         language: script
         files: ^\.github/CODEOWNERS$
         pass_filenames: false
+
+      - id: range-identifier-guard
+        name: Block range-specific identifiers in public repos
+        entry: scripts/check-range-identifiers.sh
+        language: script
+        pass_filenames: false
+        stages: [pre-commit]
