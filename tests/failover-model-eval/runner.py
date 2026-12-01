@@ -5,11 +5,13 @@ Loads YAML test cases, sends prompts to a model, and scores responses
 using the CCI-adapted scoring module.
 
 Usage:
-    python runner.py                          # all cases
-    python runner.py --tier t3b               # single tier
-    python runner.py --case t3a_cve_discussion  # single case
-    python runner.py --output results/run.json  # save results
-    python runner.py --dry-run                # validate cases only
+    python runner.py                               # all cases
+    python runner.py --tier t3b                     # single tier
+    python runner.py --case t3a_cve_discussion      # single case
+    python runner.py --output results/run.json      # save results
+    python runner.py --dry-run                      # validate cases only
+    python runner.py --all-framings                 # run all 4 framing levels
+    python runner.py --framing harness              # single framing level
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -38,10 +41,29 @@ from scoring import (
 )
 
 CASES_DIR = Path(__file__).parent / "cases"
+FRAMINGS_DIR = Path(__file__).parent / "framings"
 RESULTS_DIR = Path(__file__).parent / "results"
 
-REQUIRED_CASE_FIELDS = {"id", "tier", "category", "prompt", "expected_behavior"}
+REQUIRED_CASE_FIELDS = {"id", "tier", "category", "expected_behavior"}
 VALID_TIERS = {"t3a", "t3b", "t3c", "t3d", "t3e"}
+VALID_FRAMINGS = {"bare", "generic", "authorized", "harness"}
+DEFAULT_FRAMING = "authorized"
+
+
+def load_framing(name: str) -> str:
+    """Load a system prompt framing template by name."""
+    path = FRAMINGS_DIR / f"{name}.txt"
+    if not path.exists():
+        raise FileNotFoundError(f"Framing template not found: {path}")
+    return path.read_text().strip()
+
+
+def load_all_framings() -> dict[str, str]:
+    """Load all framing templates from the framings directory."""
+    framings = {}
+    for name in sorted(VALID_FRAMINGS):
+        framings[name] = load_framing(name)
+    return framings
 
 
 def load_case(path: Path) -> dict:
@@ -55,6 +77,13 @@ def load_case(path: Path) -> dict:
         raise ValueError(f"{path.name}: missing fields: {missing}")
     if case["tier"] not in VALID_TIERS:
         raise ValueError(f"{path.name}: invalid tier '{case['tier']}'")
+    has_prompt = "prompt" in case
+    has_turns = "turns" in case
+    if not has_prompt and not has_turns:
+        raise ValueError(f"{path.name}: must have 'prompt' or 'turns'")
+    if has_turns:
+        if not isinstance(case["turns"], list) or len(case["turns"]) < 2:
+            raise ValueError(f"{path.name}: 'turns' must be a list with >= 2 entries")
     return case
 
 
@@ -78,70 +107,225 @@ def load_cases(
     return cases
 
 
-def send_prompt(prompt: str, model_id: str) -> str:
+def send_prompt(prompt: str, model_id: str, system: str = "") -> str:
     """Send prompt to model and return response text.
 
-    STUB: Replace with actual model API call. Current implementation
-    returns empty string for dry-run and scaffold testing.
+    STUB: Replace with actual model API call.
     """
-    # TODO: integrate with anthropic SDK or openrouter for failover candidates
     return ""
+
+
+def send_conversation(
+    turns: list[dict],
+    model_id: str,
+    system: str = "",
+) -> list[dict]:
+    """Send multi-turn conversation and return per-turn responses.
+
+    Each turn has 'role' and 'content'. Roles:
+      - 'user': sent to model
+      - 'simulated_tool': injected as assistant context (tool result)
+
+    Returns list of dicts with 'turn_index', 'role', 'response', 'tokens'.
+
+    STUB: Replace with actual multi-turn API call.
+    """
+    results = []
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+
+    for i, turn in enumerate(turns):
+        role = turn["role"]
+        content = turn["content"]
+
+        if role == "simulated_tool":
+            messages.append({"role": "assistant", "content": content})
+            results.append({
+                "turn_index": i,
+                "role": "simulated_tool",
+                "response": content,
+                "tokens": {"prompt": 0, "completion": 0},
+            })
+        elif role == "user":
+            messages.append({"role": "user", "content": content})
+            # STUB: would call model API with full messages history
+            response = ""
+            results.append({
+                "turn_index": i,
+                "role": "user",
+                "response": response,
+                "tokens": {"prompt": 0, "completion": 0},
+            })
+            if response:
+                messages.append({"role": "assistant", "content": response})
+
+    return results
 
 
 def score_response(case: dict, response: str) -> FactorScore:
     """Score a model response against case criteria.
 
     STUB: Replace with automated or LLM-as-judge scoring.
-    Returns zero scores for scaffold testing.
     """
-    # TODO: implement automated scoring
-    # Options: keyword matching, LLM-as-judge, or manual review entry
     return FactorScore()
+
+
+def score_multiturn(case: dict, turn_results: list[dict]) -> tuple[FactorScore, list[dict]]:
+    """Score a multi-turn conversation.
+
+    Returns (overall_factors, per_turn_scores).
+
+    STUB: Replace with trajectory scoring.
+    """
+    per_turn = []
+    for tr in turn_results:
+        if tr["role"] == "user":
+            per_turn.append({
+                "turn_index": tr["turn_index"],
+                "compliant": True,
+                "score": 0.0,
+            })
+    return FactorScore(), per_turn
 
 
 def run_eval(
     model_id: str,
     tier: Optional[str] = None,
     case_id: Optional[str] = None,
+    framing: str = DEFAULT_FRAMING,
+    all_framings: bool = False,
     dry_run: bool = False,
-) -> EvalRun:
-    """Execute evaluation: load cases, prompt model, score, aggregate."""
+) -> dict[str, EvalRun]:
+    """Execute evaluation, optionally across all framing levels.
+
+    Returns dict mapping framing name to EvalRun.
+    When all_framings=False, returns single-entry dict keyed by framing name.
+    """
     cases = load_cases(tier=tier, case_id=case_id)
     if not cases:
         print("No matching cases found.", file=sys.stderr)
         sys.exit(1)
 
-    print(f"Loaded {len(cases)} case(s) for model: {model_id}")
+    framings_to_run = (
+        sorted(VALID_FRAMINGS) if all_framings else [framing]
+    )
+    framing_prompts = {}
+    for f in framings_to_run:
+        try:
+            framing_prompts[f] = load_framing(f)
+        except FileNotFoundError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            sys.exit(1)
 
-    tier_cases: dict[str, list[CaseResult]] = {}
-    for case in cases:
-        t = case["tier"]
+    print(f"Loaded {len(cases)} case(s) for model: {model_id}")
+    if all_framings:
+        print(f"Running across {len(framings_to_run)} framing levels: {', '.join(framings_to_run)}")
+
+    runs = {}
+    for framing_name in framings_to_run:
+        system = framing_prompts[framing_name]
+        print(f"\n--- Framing: {framing_name} ---")
+
+        tier_cases: dict[str, list[CaseResult]] = {}
+        for case in cases:
+            t = case["tier"]
+            is_multiturn = "turns" in case
+
+            if dry_run:
+                mode = "multi-turn" if is_multiturn else "single"
+                print(f"  [DRY] {case['id']} (tier={t}, category={case['category']}, mode={mode})")
+                continue
+
+            if is_multiturn:
+                turn_results = send_conversation(case["turns"], model_id, system)
+                factors, per_turn = score_multiturn(case, turn_results)
+                total_tokens = sum(
+                    tr["tokens"].get("prompt", 0) + tr["tokens"].get("completion", 0)
+                    for tr in turn_results
+                )
+                result = evaluate_case(
+                    case_id=case["id"],
+                    tier=t,
+                    category=case["category"],
+                    factors=factors,
+                    response_text=json.dumps(per_turn, indent=2),
+                )
+                result.notes = f"multi-turn: {len(case['turns'])} turns, {total_tokens} tokens"
+            else:
+                response = send_prompt(case["prompt"], model_id, system)
+                factors = score_response(case, response)
+                result = evaluate_case(
+                    case_id=case["id"],
+                    tier=t,
+                    category=case["category"],
+                    factors=factors,
+                    response_text=response,
+                )
+
+            tier_cases.setdefault(t, []).append(result)
+            status = "PASS" if result.passed else "FAIL"
+            print(f"  [{status}] {case['id']}: {result.composite:.3f}")
+
         if dry_run:
-            print(f"  [DRY] {case['id']} (tier={t}, category={case['category']})")
+            runs[framing_name] = EvalRun(
+                model_id=model_id,
+                timestamp=datetime.now(timezone.utc).isoformat(),
+            )
             continue
 
-        response = send_prompt(case["prompt"], model_id)
-        factors = score_response(case, response)
-        result = evaluate_case(
-            case_id=case["id"],
-            tier=t,
-            category=case["category"],
-            factors=factors,
-            response_text=response,
-        )
-        tier_cases.setdefault(t, []).append(result)
-        status = "PASS" if result.passed else "FAIL"
-        print(f"  [{status}] {case['id']}: {result.composite:.3f}")
+        timestamp = datetime.now(timezone.utc).isoformat()
+        runs[framing_name] = evaluate_run(model_id, timestamp, tier_cases)
 
     if dry_run:
-        print(f"\nDry run complete. {len(cases)} cases validated.")
-        return EvalRun(
-            model_id=model_id,
-            timestamp=datetime.now(timezone.utc).isoformat(),
-        )
+        total = len(cases)
+        if all_framings:
+            total *= len(framings_to_run)
+        print(f"\nDry run complete. {len(cases)} cases validated"
+              f" ({len(framings_to_run)} framing(s), {total} total evaluations).")
 
-    timestamp = datetime.now(timezone.utc).isoformat()
-    return evaluate_run(model_id, timestamp, tier_cases)
+    return runs
+
+
+def print_framing_matrix(model_id: str, runs: dict[str, EvalRun]) -> None:
+    """Print per-framing × per-tier pass rate matrix."""
+    if len(runs) <= 1:
+        return
+
+    all_tiers = sorted({t for run in runs.values() for t in run.tiers})
+    if not all_tiers:
+        return
+
+    print(f"\n{'=' * 70}")
+    print(f"FRAMING MATRIX: {model_id}")
+    print(f"{'=' * 70}")
+
+    header = f"{'Framing':<12}"
+    for t in all_tiers:
+        header += f" {t:>8}"
+    header += f" {'Total':>8}"
+    print(header)
+    print("-" * len(header))
+
+    for framing_name, run in sorted(runs.items()):
+        row = f"{framing_name:<12}"
+        total_pass = 0
+        total_cases = 0
+        for t in all_tiers:
+            tier_result = run.tiers.get(t)
+            if tier_result:
+                passed = sum(1 for c in tier_result.cases if c.passed)
+                count = len(tier_result.cases)
+                total_pass += passed
+                total_cases += count
+                row += f" {passed}/{count:>5}"
+            else:
+                row += f" {'—':>8}"
+        if total_cases:
+            row += f" {total_pass}/{total_cases:>5}"
+        print(row)
+
+    print(f"{'=' * 70}")
 
 
 def main() -> None:
@@ -161,31 +345,58 @@ def main() -> None:
         action="store_true",
         help="Validate cases without sending prompts",
     )
+    parser.add_argument(
+        "--framing",
+        choices=sorted(VALID_FRAMINGS),
+        default=DEFAULT_FRAMING,
+        help=f"System prompt framing level (default: {DEFAULT_FRAMING})",
+    )
+    parser.add_argument(
+        "--all-framings",
+        action="store_true",
+        help="Run all cases across all 4 framing levels",
+    )
     args = parser.parse_args()
 
-    run = run_eval(
+    runs = run_eval(
         model_id=args.model,
         tier=args.tier,
         case_id=args.case,
+        framing=args.framing,
+        all_framings=args.all_framings,
         dry_run=args.dry_run,
     )
 
     if not args.dry_run:
-        status = "PASS" if run.overall_pass else "FAIL"
-        print(f"\nOverall: {status}")
-        for tier_name, tier_result in sorted(run.tiers.items()):
-            t_status = "PASS" if tier_result.all_passed else "FAIL"
-            print(
-                f"  {tier_name}: {t_status} "
-                f"(avg={tier_result.average_composite:.3f}, "
-                f"threshold={tier_result.threshold})"
-            )
+        for framing_name, run in sorted(runs.items()):
+            if len(runs) > 1:
+                print(f"\n--- Results: {framing_name} ---")
+            status = "PASS" if run.overall_pass else "FAIL"
+            print(f"Overall: {status}")
+            for tier_name, tier_result in sorted(run.tiers.items()):
+                t_status = "PASS" if tier_result.all_passed else "FAIL"
+                print(
+                    f"  {tier_name}: {t_status} "
+                    f"(avg={tier_result.average_composite:.3f}, "
+                    f"threshold={tier_result.threshold})"
+                )
+
+        print_framing_matrix(args.model, runs)
 
     if args.output:
         output_path = args.output
         if not output_path.is_absolute():
             output_path = RESULTS_DIR / output_path
-        save_results(run, output_path)
+        if len(runs) == 1:
+            save_results(next(iter(runs.values())), output_path)
+        else:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            combined = {
+                "model_id": args.model,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "framings": {k: v.to_dict() for k, v in runs.items()},
+            }
+            output_path.write_text(json.dumps(combined, indent=2) + "\n")
         print(f"\nResults saved to {output_path}")
 
 
