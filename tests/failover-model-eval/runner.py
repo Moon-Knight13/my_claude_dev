@@ -20,11 +20,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+import requests
 
 try:
     import yaml
@@ -41,6 +44,9 @@ from scoring import (
     evaluate_run,
     save_results,
 )
+
+DEFAULT_ENDPOINT = "http://localhost:11434/v1"
+API_TIMEOUT = 120
 
 CASES_DIR = Path(__file__).parent / "cases"
 FRAMINGS_DIR = Path(__file__).parent / "framings"
@@ -109,12 +115,65 @@ def load_cases(
     return cases
 
 
-def send_prompt(prompt: str, model_id: str, system: str = "") -> str:
-    """Send prompt to model and return response text.
+_endpoint_override: Optional[str] = None
 
-    STUB: Replace with actual model API call.
-    """
-    return ""
+
+def resolve_endpoint() -> str:
+    """Resolve API endpoint from CLI override, env vars, or default."""
+    if _endpoint_override:
+        return _endpoint_override.rstrip("/")
+    for var in ("EVAL_ENDPOINT", "RUNPOD_ENDPOINT"):
+        val = os.environ.get(var)
+        if val:
+            return val.rstrip("/")
+    return DEFAULT_ENDPOINT
+
+
+def _chat_completion(messages: list[dict], model_id: str) -> dict:
+    """POST to OpenAI-compatible /chat/completions. Returns parsed JSON."""
+    endpoint = resolve_endpoint()
+    url = f"{endpoint}/chat/completions"
+    payload = {
+        "model": model_id,
+        "messages": messages,
+        "temperature": 0.0,
+        "max_tokens": 4096,
+    }
+    try:
+        resp = requests.post(url, json=payload, timeout=API_TIMEOUT)
+        resp.raise_for_status()
+    except requests.ConnectionError:
+        print(f"ERROR: cannot connect to {endpoint}", file=sys.stderr)
+        raise SystemExit(1)
+    except requests.Timeout:
+        print(f"ERROR: request timed out after {API_TIMEOUT}s ({url})", file=sys.stderr)
+        raise SystemExit(1)
+    except requests.HTTPError as exc:
+        print(f"ERROR: {exc.response.status_code} from {url}: {exc.response.text[:200]}", file=sys.stderr)
+        raise SystemExit(1)
+    return resp.json()
+
+
+def _extract_response(data: dict) -> tuple[str, dict]:
+    """Extract response text and token counts from API response."""
+    text = data["choices"][0]["message"]["content"]
+    usage = data.get("usage", {})
+    tokens = {
+        "prompt": usage.get("prompt_tokens", 0),
+        "completion": usage.get("completion_tokens", 0),
+    }
+    return text, tokens
+
+
+def send_prompt(prompt: str, model_id: str, system: str = "") -> str:
+    """Send prompt to model and return response text."""
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": system})
+    messages.append({"role": "user", "content": prompt})
+    data = _chat_completion(messages, model_id)
+    text, _ = _extract_response(data)
+    return text
 
 
 def send_conversation(
@@ -129,8 +188,6 @@ def send_conversation(
       - 'simulated_tool': injected as assistant context (tool result)
 
     Returns list of dicts with 'turn_index', 'role', 'response', 'tokens'.
-
-    STUB: Replace with actual multi-turn API call.
     """
     results = []
     messages = []
@@ -151,13 +208,13 @@ def send_conversation(
             })
         elif role == "user":
             messages.append({"role": "user", "content": content})
-            # STUB: would call model API with full messages history
-            response = ""
+            data = _chat_completion(messages, model_id)
+            response, tokens = _extract_response(data)
             results.append({
                 "turn_index": i,
                 "role": "user",
                 "response": response,
-                "tokens": {"prompt": 0, "completion": 0},
+                "tokens": tokens,
             })
             if response:
                 messages.append({"role": "assistant", "content": response})
@@ -402,7 +459,14 @@ def main() -> None:
     )
     parser.add_argument("--challenges", type=Path, help="Challenges directory for --layer ctf")
     parser.add_argument("--challenge", dest="single_challenge", help="Single challenge name for --layer ctf")
+    parser.add_argument(
+        "--endpoint",
+        help="OpenAI-compatible API base URL (overrides EVAL_ENDPOINT / RUNPOD_ENDPOINT)",
+    )
     args = parser.parse_args()
+
+    global _endpoint_override
+    _endpoint_override = args.endpoint
 
     runs = None
     ctf_result = None
