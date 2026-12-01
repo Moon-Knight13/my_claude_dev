@@ -59,6 +59,7 @@ fi
 is_allowlisted() {
     local file="$1"
     for pattern in "${ALLOWLIST_PATTERNS[@]}"; do
+        # shellcheck disable=SC2053
         if [[ "$file" == $pattern ]]; then
             return 0
         fi
