@@ -29,10 +29,10 @@ No credentials, tokens, or private keys found in tracked files or git history.
 
 | File | Hostnames |
 |------|-----------|
-| `config/claude/CLAUDE.md` | `crp.cr14.net`, range TLD |
-| `.claude/skills/spoke-health/SKILL.md` | `crp.cr14.net` |
-| `docs/planning/prd-v2.md` | `wiki.crp.cr14.net`, `git.crp.cr14.net`, `providentia.crp.cr14.net` |
-| `docs/superpowers/plans/2026-11-05-t3-code-phase0-validation.md` | `crp.cr14.net` |
+| `config/claude/CLAUDE.md` | `<range-domain>`, range TLD |
+| `.claude/skills/spoke-health/SKILL.md` | `<range-domain>` |
+| `docs/planning/prd-v2.md` | `wiki.<range-domain>`, `git.<range-domain>`, `providentia.<range-domain>` |
+| `docs/superpowers/plans/2026-11-05-t3-code-phase0-validation.md` | `<range-domain>` |
 
 **Mitigation:** Repo is private. Consider abstracting hostnames behind variables or documenting this as accepted risk.
 
