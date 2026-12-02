@@ -16,11 +16,20 @@ POD_ID_FILE="$HOME/.failover-pod-id"
 RUNPOD_API="https://api.runpod.io/v2"
 TEMPLATE_ID="df5a06utpg"
 POD_NAME="mcd-failover"
-HEALTH_TIMEOUT=300
+HEALTH_TIMEOUT=600
 HEALTH_INTERVAL=10
 
-# GPU priority: cheapest first
-GPU_PRIORITY=("NVIDIA GeForce RTX 4090" "NVIDIA GeForce RTX 5090" "NVIDIA RTX 4090")
+# GPU priority: cheapest first, wide cascade for stock resilience
+# All GPUs with 24GB+ VRAM can run Qwen3-Coder-30B AWQ
+GPU_PRIORITY=(
+    "NVIDIA GeForce RTX 3090"    # $0.22/hr  24GB community
+    "NVIDIA RTX A6000"           # $0.33/hr  48GB community
+    "NVIDIA GeForce RTX 4090"    # $0.34/hr  24GB community
+    "NVIDIA L4"                  # $0.44/hr  24GB secure only
+    "NVIDIA GeForce RTX 5090"    # $0.69/hr  32GB community
+    "NVIDIA A100 80GB PCIe"      # $1.19/hr  80GB community
+    "NVIDIA A100-SXM4-80GB"      # $1.39/hr  80GB community
+)
 
 # Load credentials
 if [[ -f "$LOAD_ENV" ]]; then
