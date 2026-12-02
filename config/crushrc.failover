@@ -1,0 +1,19 @@
+# crushrc.failover — Base config for RunPod vLLM failover.
+#
+# Installed to ~/.config/crush/crushrc by scripts/install-opencode.sh.
+# RunPod provider activates only when RUNPOD_VLLM_BASE_URL is set.
+# Start the failover pod first: scripts/failover.sh start
+
+if [ -n "${RUNPOD_VLLM_BASE_URL:-}" ] && [ -n "${RUNPOD_API_KEY:-}" ]; then
+  provider add runpod \
+    --type completions \
+    --base-url "$RUNPOD_VLLM_BASE_URL" \
+    --api-key "$RUNPOD_API_KEY"
+
+  model add runpod/Qwen/Qwen3-Coder-30B-A3B-AWQ \
+    --name "Qwen3 Coder 30B AWQ" \
+    --context-window 32768
+
+  model large runpod/Qwen/Qwen3-Coder-30B-A3B-AWQ
+  model small runpod/Qwen/Qwen3-Coder-30B-A3B-AWQ
+fi
