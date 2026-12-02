@@ -115,25 +115,56 @@ Mechanisms must be:
 
 ### Step 2b: Select listener by profile
 
-Read `listeners[]` from engagement YAML. Match beacon type to listener profile:
+Read `listeners[]` from engagement YAML (`engagements/<id>.yaml`). Each listener
+has a `profile` field: `operational`, `sleeper`, or `lateral`. Match beacon type
+to listener profile:
 
-| Beacon type | Listener profile | Fallback |
-|-------------|-----------------|----------|
-| Operational | `operational` | First active listener |
-| Sleeper | `sleeper` | `operational` with longer sleep override |
+| Beacon type | Listener profile | Purpose |
+|-------------|-----------------|---------|
+| Operational | `operational` | Short-interval C2 for active operations |
+| Sleeper | `sleeper` | Long-interval survival beacon |
+| Lateral relay | `lateral` | Agent-to-agent internal comms (bind_smb/bind_tcp) |
 
-Lateral relay listeners (`lateral` profile) are for agent-to-agent comms, not
-direct beacon callbacks. Use `manage-listeners.py list <engagement.yaml>` to
-see available listeners and their tuoni_ids.
+**Selection procedure:**
 
-If no listener has `tuoni_id` set, run `manage-listeners.py plan` and create
-listeners via tuoni-mcp before deploying persistence.
+1. Run `manage-listeners.py list <engagement.yaml>` to get available listeners
+   and their tuoni_ids.
+2. Filter to listeners with `status: active` and a populated `tuoni_id`.
+3. Select the listener whose `profile` matches the beacon type being deployed.
+4. Record the selected `tuoni_id` for use in Step 3 (payload generation).
+
+**Fallback chain** (evaluated in order):
+
+1. **Profile match found** — use it. Preferred path.
+2. **No profile match but multiple listeners exist** — operational beacons use
+   the first active listener; sleeper beacons use the operational listener with
+   a longer sleep override applied at payload generation.
+3. **Only one listener defined** — use it for ALL beacon types. Backward
+   compatible with single-listener engagements.
+4. **No `listeners[]` section in engagement YAML** — use default Tuoni listener
+   (query via `tuoni_listener_list`). This is the pre-diversification behavior.
+5. **No engagement YAML at all** — use default Tuoni listener. Persist-swarm
+   must still deploy; listener selection never blocks persistence.
+
+**Lateral listeners** (`lateral` profile) are for agent-to-agent comms (bind_smb
+or bind_tcp), not direct beacon callbacks. Persist-swarm does NOT use lateral
+listeners for operational or sleeper beacons. Lateral listeners are consumed by
+the lateral-move skill when establishing relay chains.
+
+**Listener creation gate:** if the selected listener has no `tuoni_id`, it has
+not been created in Tuoni yet. Run `manage-listeners.py plan <engagement.yaml>`
+to get the tuoni-mcp creation payloads, create listeners via `tuoni_listener_create`,
+then update the YAML with `manage-listeners.py update <engagement.yaml> <id> <tuoni_id>`
+before proceeding.
 
 ### Step 3: Generate payloads
 
-Via tuoni-mcp (`tuoni_payload_create`), two payloads per host:
+Via tuoni-mcp (`tuoni_payload_create`), two payloads per host. Each payload
+targets the listener selected in Step 2b — pass the `tuoni_id` from listener
+selection as the listener parameter.
 
 **Operational beacon:**
+- Listener: `tuoni_id` from Step 2b operational listener selection
 - Callback interval: 30s - 2min (active operations)
 - Jitter: 10-30%
 - Cover filename per RT-SIG-003:
@@ -143,6 +174,7 @@ Via tuoni-mcp (`tuoni_payload_create`), two payloads per host:
 - Unique payload ID (RT-SIG-002)
 
 **Sleeper beacon:**
+- Listener: `tuoni_id` from Step 2b sleeper listener selection
 - Callback interval: 4h - 24h (survival)
 - Jitter: 30-50% (blend with daily patterns)
 - Different cover filename from operational
@@ -185,6 +217,8 @@ targets:
     persistence:
       round1: verified|pending|failed
       round2: verified|pending|failed
+      operational_listener: <listener-id>  # from engagement listeners[]
+      sleeper_listener: <listener-id>      # from engagement listeners[]
       wiki_page: llm-wiki/wiki/targets/<hostname>.md
 ```
 
