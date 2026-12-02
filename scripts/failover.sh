@@ -21,16 +21,12 @@ POD_NAME="mcd-failover"
 HEALTH_TIMEOUT=600
 HEALTH_INTERVAL=10
 
-# GPU priority: cheapest first, wide cascade for stock resilience
+# GPU priority: cheapest first, restricted to EU-RO-1 (where network volume lives)
 # All GPUs with 24GB+ VRAM can run Qwen3-Coder-30B AWQ
 GPU_PRIORITY=(
-    "NVIDIA GeForce RTX 3090"    # $0.22/hr  24GB community
-    "NVIDIA RTX A6000"           # $0.33/hr  48GB community
-    "NVIDIA GeForce RTX 4090"    # $0.34/hr  24GB community
-    "NVIDIA L4"                  # $0.44/hr  24GB secure only
-    "NVIDIA GeForce RTX 5090"    # $0.69/hr  32GB community
-    "NVIDIA A100 80GB PCIe"      # $1.19/hr  80GB community
-    "NVIDIA A100-SXM4-80GB"      # $1.39/hr  80GB community
+    "NVIDIA GeForce RTX 4090"    # $0.34/hr  24GB
+    "NVIDIA L4"                  # $0.44/hr  24GB secure
+    "NVIDIA A100-SXM4-80GB"      # $1.39/hr  80GB
 )
 
 # Load credentials
@@ -111,7 +107,7 @@ payload = {
         "minRamPerGpu": 16,
     },
     "disk": 50,
-    "cloud": "COMMUNITY",
+    "cloud": "ALL",
     "startJupyter": False,
     "startSsh": True,
     "networkVolumeId": volume_id,
