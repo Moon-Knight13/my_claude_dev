@@ -15,6 +15,8 @@ LOAD_ENV="$PROJECT_DIR/scripts/lib/load-env.sh"
 POD_ID_FILE="$HOME/.failover-pod-id"
 RUNPOD_API="https://api.runpod.io/v2"
 TEMPLATE_ID="df5a06utpg"
+NETWORK_VOLUME_ID="9sqn2rpnum"
+DATA_CENTER="EU-RO-1"
 POD_NAME="mcd-failover"
 HEALTH_TIMEOUT=600
 HEALTH_INTERVAL=10
@@ -96,6 +98,8 @@ import json, sys
 gpu_name = sys.argv[1]
 template_id = sys.argv[2]
 pod_name = sys.argv[3]
+volume_id = sys.argv[4]
+data_center = sys.argv[5]
 
 payload = {
     "name": pod_name,
@@ -110,10 +114,12 @@ payload = {
     "cloud": "COMMUNITY",
     "startJupyter": False,
     "startSsh": True,
+    "networkVolumeId": volume_id,
+    "dataCenterId": data_center,
 }
 
 print(json.dumps(payload))
-' "$gpu" "$TEMPLATE_ID" "$POD_NAME" | api POST "/pods" -d @- 2>/dev/null || echo "")"
+' "$gpu" "$TEMPLATE_ID" "$POD_NAME" "$NETWORK_VOLUME_ID" "$DATA_CENTER" | api POST "/pods" -d @- 2>/dev/null || echo "")"
 
         if [[ -z "$response" ]]; then
             echo "    No stock or API error."
