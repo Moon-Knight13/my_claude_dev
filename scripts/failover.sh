@@ -13,7 +13,7 @@ set -euo pipefail
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 LOAD_ENV="$PROJECT_DIR/scripts/lib/load-env.sh"
 POD_ID_FILE="$HOME/.failover-pod-id"
-RUNPOD_API="https://rest.runpod.io/v2"
+RUNPOD_API="https://api.runpod.io/v2"
 TEMPLATE_ID="df5a06utpg"
 POD_NAME="mcd-failover"
 HEALTH_TIMEOUT=300
@@ -60,7 +60,7 @@ cmd_start() {
 import json, sys
 try:
     d = json.load(sys.stdin)
-    print(d.get("desiredStatus", "UNKNOWN"))
+    print(d.get("status", d.get("desiredStatus", "UNKNOWN")))
 except Exception:
     print("GONE")
 ' 2>/dev/null || echo "GONE")"
@@ -91,17 +91,16 @@ pod_name = sys.argv[3]
 payload = {
     "name": pod_name,
     "templateId": template_id,
-    "gpuTypeId": gpu_name,
-    "gpuCount": 1,
-    "volumeInGb": 0,
-    "containerDiskInGb": 50,
-    "cloudType": "COMMUNITY",
+    "gpu": {
+        "id": gpu_name,
+        "count": 1,
+        "minVcpuCountPerGpu": 2,
+        "minRamPerGpu": 16,
+    },
+    "disk": 50,
+    "cloud": "COMMUNITY",
     "startJupyter": False,
     "startSsh": True,
-    "dataCenterId": "",
-    "networkVolumeId": "",
-    "minVcpuCount": 2,
-    "minMemoryInGb": 16,
 }
 
 print(json.dumps(payload))
@@ -252,29 +251,30 @@ except Exception:
     sys.exit(1)
 
 pod_id = d.get("id", "?")
-desired = d.get("desiredStatus", "UNKNOWN")
+status = d.get("status", d.get("desiredStatus", "UNKNOWN"))
+gpu_obj = d.get("gpu", {}) or {}
+gpu_type = gpu_obj.get("id", "?")
 runtime = d.get("runtime", {}) or {}
-gpu_type = d.get("machine", {}).get("gpuDisplayName", "?") if d.get("machine") else "?"
 uptime = runtime.get("uptimeInSeconds", 0)
 
 print("STATUS:", end=" ")
-if desired == "RUNNING":
-    if runtime.get("ports"):
+if status == "RUNNING":
+    if runtime.get("ports") or d.get("ports"):
         print("ready")
         code = 0
     else:
         print("starting")
         code = 2
-elif desired == "EXITED":
+elif status == "EXITED":
     print("stopped")
     code = 1
 else:
-    print(desired.lower())
+    print(status.lower())
     code = 1
 
 print("Pod ID: %s" % pod_id)
 print("GPU: %s" % gpu_type)
-print("Desired: %s" % desired)
+print("Status: %s" % status)
 if uptime:
     mins = uptime // 60
     print("Uptime: %dm" % mins)
