@@ -106,12 +106,11 @@ payload = {
         "minVcpuCountPerGpu": 2,
         "minRamPerGpu": 16,
     },
-    "disk": 50,
-    "cloud": "ALL",
-    "startJupyter": False,
     "startSsh": True,
-    "networkVolumeId": volume_id,
-    "dataCenterId": data_center,
+    "mounts": {
+        "network": [{"volumeId": volume_id, "path": "/workspace"}],
+    },
+    "dataCenterIds": [data_center],
 }
 
 print(json.dumps(payload))
