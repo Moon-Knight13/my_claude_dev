@@ -1,0 +1,57 @@
+# crushrc.failover — Crush config for RunPod failover mode.
+#
+# Copy to ~/.config/crush/crushrc when operating in failover.
+# Requires RUNPOD_ENDPOINT set to vLLM base URL (e.g. from failover.sh).
+# Requires RUNPOD_API_KEY set in environment.
+#
+# Part of epic #474 (RunPod failover design), story #477.
+
+# --- Provider: RunPod vLLM (OpenAI-compatible) ---
+provider add runpod --type completions \
+  --base-url "$RUNPOD_ENDPOINT/v1" \
+  --api-key "$RUNPOD_API_KEY"
+
+# Model registered at runtime — name must match what vLLM reports.
+# Default template loads Qwen3-Coder-30B-AWQ; override MODEL_NAME if changed.
+model add "runpod/${MODEL_NAME:-Qwen/Qwen3-Coder-30B-Instruct-AWQ}" \
+  --name "Qwen3-Coder-30B (RunPod)" \
+  --context-window 8192 \
+  --default-max-tokens 4096
+
+# --- MCP servers reusable from Claude config ---
+#
+# These MCP servers work identically in Crush via stdio transport.
+# They read credentials from .env / environment, no Claude dependency.
+#
+# Reusable directly:
+#   tuoni-mcp        — C2 agent control (shell, agents, listeners)
+#   range-intel      — Providentia targets, GitLab READMEs
+#   obsidian-mcp     — engagement state, findings, wiki
+#   hacktricks-mcp   — technique reference
+#   mitre-mcp        — ATT&CK mapping
+#   cve-mcp          — vulnerability research
+#   lolbins-mcp      — LOLBin techniques
+#
+# NOT reusable (Claude-specific):
+#   T3 thread tools, Claude memory, mode system prompts
+#
+# Add MCP servers below. Adjust paths to match your setup.
+# Example (uncomment and set paths):
+#
+# mcp add tuoni-mcp \
+#   --command python3 \
+#   --args /path/to/mcp-servers/tuoni-mcp/server.py \
+#   --env TUONI_URL "$TUONI_URL" \
+#   --env TUONI_TOKEN "$TUONI_TOKEN"
+#
+# mcp add range-intel \
+#   --command python3 \
+#   --args /path/to/mcp-servers/range-intel-mcp/server.py
+#
+# mcp add obsidian-mcp \
+#   --command python3 \
+#   --args /path/to/mcp-servers/obsidian-mcp/server.py \
+#   --env OBSIDIAN_VAULT_PATH "$OBSIDIAN_VAULT_PATH"
+
+# --- Permissions ---
+permissions allow view edit
