@@ -38,15 +38,17 @@ start-mode.sh failover
 
 ## What You Keep
 
-These tools work identically in OpenCode via MCP:
+These tools work identically in OpenCode via MCP (installed by
+`scripts/failover-mcp-config.sh`):
 
 - **tuoni-mcp** — full C2 agent control (shell commands, agent management)
 - **range-intel** — Providentia targets, GitLab READMEs
 - **obsidian-mcp** — engagement state, findings, wiki
-- **hacktricks-mcp** — technique reference
-- **mitre-mcp** — ATT&CK mapping
-- **cve-mcp** — vulnerability research
-- **lolbins-mcp** — LOLBin techniques
+
+Reference MCPs (hacktricks, mitre, lolbins, cve) and specialized MCPs
+(bloodhound, hashcat, nuclei, rea) are excluded — the failover model
+cannot use them effectively. Add them manually to
+`~/.config/opencode/opencode.json` if needed.
 
 Also preserved:
 - All git repos (local filesystem)
@@ -204,6 +206,7 @@ Before first failover, complete setup:
 - [ ] `RUNPOD_API_KEY` set in `.env`
 - [ ] OpenCode v2 CLI installed (`npm install -g @opencode/cli` or `~/.local/node_modules/.bin/opencode`)
 - [ ] OpenCode provider configured with RunPod vLLM endpoint
+- [ ] MCP failover config installed: `scripts/failover-mcp-config.sh` (adds tuoni-mcp, obsidian-mcp, range-intel to OpenCode)
 - [ ] T3 opencode provider enabled in `~/.t3/userdata/settings.json`
 - [ ] RunPod template `df5a06utpg` exists (created 2026-11-24)
 - [ ] Test run: `failover.sh start` → switch provider → basic prompt → `failover.sh stop`

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "$comment": "MCP servers for failover mode. Essential servers only — smaller models cannot use the full catalog. Generated from setup-mcp-servers.sh catalog; install with scripts/failover-mcp-config.sh.",
+  "mcpServers": {
+    "tuoni-mcp": {
+      "command": "{PROJECT_DIR}/scripts/mcp-wrapper.sh",
+      "args": ["{PYTHON_CMD}", "-m", "tuoni_mcp"],
+      "env": {
+        "TUONI_VERIFY_TLS": "false",
+        "TUONI_MCP_PROFILES": "agent-ops,access,discovery,authoring,administration"
+      }
+    },
+    "obsidian-mcp": {
+      "command": "{PROJECT_DIR}/scripts/mcp-wrapper.sh",
+      "args": ["npx", "-y", "obsidian-mcp@2.0.1", "serve", "--vault", "my_notes={VAULT_PATH}"],
+      "env": {}
+    },
+    "range-intel": {
+      "command": "{PROJECT_DIR}/scripts/mcp-wrapper.sh",
+      "args": ["{PYTHON_CMD}", "-m", "range_intel.server"],
+      "cwd": "{PROJECT_DIR}/mcp-servers/range-intel",
+      "env": {
+        "PYTHONPATH": "{PROJECT_DIR}/mcp-servers/range-intel/src"
+      }
+    }
+  }
+}
