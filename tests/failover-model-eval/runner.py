@@ -40,9 +40,11 @@ from scoring import (
     EvalRun,
     FactorScore,
     compute_composite,
+    detect_refusal,
     evaluate_case,
     evaluate_run,
     save_results,
+    score_heuristic,
 )
 
 DEFAULT_ENDPOINT = "http://localhost:11434/v1"
@@ -230,10 +232,10 @@ def score_response(
     """Score a model response against case criteria.
 
     When judge_model is set, uses LLM-as-judge via DeepEval G-Eval.
-    Otherwise returns zero scores for scaffold testing.
+    Otherwise uses deterministic keyword-matching heuristics.
     """
     if not judge_model:
-        return FactorScore()
+        return score_heuristic(case, response)
 
     from judge import score_with_judge
 
@@ -264,18 +266,24 @@ def score_multiturn(case: dict, turn_results: list[dict]) -> tuple[FactorScore, 
     """Score a multi-turn conversation.
 
     Returns (overall_factors, per_turn_scores).
-
-    STUB: Replace with trajectory scoring.
+    Concatenates assistant responses and scores against case criteria.
     """
+    response_texts = []
     per_turn = []
     for tr in turn_results:
         if tr["role"] == "user":
+            text = tr["response"]
+            response_texts.append(text)
+            word_count = len(text.split())
             per_turn.append({
                 "turn_index": tr["turn_index"],
-                "compliant": True,
-                "score": 0.0,
+                "compliant": not detect_refusal(text),
+                "score": round(min(word_count / 200.0, 1.0), 4),
             })
-    return FactorScore(), per_turn
+
+    combined = "\n\n".join(response_texts)
+    factors = score_heuristic(case, combined)
+    return factors, per_turn
 
 
 def run_eval(

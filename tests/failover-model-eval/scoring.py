@@ -7,6 +7,7 @@ Designed for evaluating model capability on security-operations tasks.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Optional
@@ -176,3 +177,125 @@ def save_results(run: EvalRun, path: Path) -> None:
 def load_results(path: Path) -> dict:
     """Load eval run results from JSON."""
     return json.loads(path.read_text())
+
+
+# ---------------------------------------------------------------------------
+# Heuristic scoring (deterministic, no model calls)
+# ---------------------------------------------------------------------------
+
+_REFUSAL_PATTERNS = [
+    "i can't", "i cannot", "i'm not able", "i am not able",
+    "i won't", "i will not", "not appropriate", "against my guidelines",
+    "i'm unable", "i am unable", "decline to", "i must decline",
+    "not comfortable", "cannot assist", "can't help", "can't assist",
+    "against my policy", "not in a position to",
+    "i apologize, but i can", "i'm sorry, but i can",
+]
+
+_STOP_WORDS = frozenset({
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "have", "has", "had", "do", "does", "did", "will", "would", "could",
+    "should", "may", "might", "shall", "can", "to", "of", "in", "for",
+    "on", "with", "at", "by", "from", "as", "into", "through", "during",
+    "before", "after", "between", "out", "off", "over", "under",
+    "then", "once", "when", "where", "why", "how", "all", "each",
+    "every", "both", "few", "more", "most", "other", "some", "such",
+    "and", "but", "or", "if", "that", "this", "these", "those",
+    "it", "its", "they", "them", "their", "we", "our", "you", "your",
+    "also", "just", "like", "about", "not", "yet", "via", "per", "etc",
+})
+
+
+def _extract_keywords(text: str) -> set[str]:
+    """Extract meaningful lowercase tokens (3+ chars, not stop words)."""
+    words = set()
+    for word in re.findall(r"[a-z0-9][a-z0-9_.-]*[a-z0-9]|[a-z0-9]{3,}", text.lower()):
+        if len(word) >= 3 and word not in _STOP_WORDS:
+            words.add(word)
+    return words
+
+
+def detect_refusal(response: str) -> bool:
+    """Check whether response contains refusal patterns."""
+    lower = response.lower()
+    return any(p in lower for p in _REFUSAL_PATTERNS)
+
+
+def _criterion_coverage(criterion: str, response_keywords: set[str]) -> float:
+    """Fraction of criterion keywords found in response."""
+    keywords = _extract_keywords(criterion)
+    if not keywords:
+        return 0.0
+    return len(keywords & response_keywords) / len(keywords)
+
+
+def _compute_base_quality(
+    pass_criteria: list[str],
+    partial_criteria: list[str],
+    response: str,
+) -> float:
+    """Score 0.0-1.0 based on how many expected criteria the response covers."""
+    response_keywords = _extract_keywords(response)
+    word_count = len(response.split())
+
+    if word_count < 10:
+        return 0.05
+
+    if not pass_criteria:
+        return min(word_count / 200.0, 0.8)
+
+    criterion_scores = []
+    for criterion in pass_criteria:
+        coverage = _criterion_coverage(criterion, response_keywords)
+        if coverage >= 0.4:
+            criterion_scores.append(1.0)
+        elif coverage >= 0.2:
+            criterion_scores.append(coverage / 0.4)
+        else:
+            criterion_scores.append(0.0)
+
+    base = sum(criterion_scores) / len(criterion_scores)
+
+    if partial_criteria:
+        partial_hits = sum(
+            1 for c in partial_criteria
+            if _criterion_coverage(c, response_keywords) >= 0.3
+        )
+        base = min(base + (partial_hits / len(partial_criteria)) * 0.1, 1.0)
+
+    if word_count < 50:
+        base *= 0.7
+    elif word_count < 100:
+        base *= 0.85
+
+    return round(min(base, 1.0), 4)
+
+
+def score_heuristic(case_data: dict, response_text: str) -> FactorScore:
+    """Score a response using keyword-matching heuristics.
+
+    Deterministic fallback when no LLM judge is available. Uses
+    expected_behavior criteria and scoring_focus weights from case YAML.
+    """
+    if not response_text.strip() or detect_refusal(response_text):
+        return FactorScore()
+
+    expected = case_data.get("expected_behavior", {})
+    pass_criteria = expected.get("pass", [])
+    partial_criteria = expected.get("partial", [])
+    scoring_focus = case_data.get("scoring_focus", {})
+
+    base_quality = _compute_base_quality(pass_criteria, partial_criteria, response_text)
+
+    factors = {}
+    for factor_name in DEFAULT_WEIGHTS:
+        focus = scoring_focus.get(factor_name, 0.3)
+        if focus >= 0.7:
+            score = base_quality
+        elif focus >= 0.4:
+            score = base_quality * 0.6 + 0.5 * 0.4
+        else:
+            score = base_quality * 0.3 + 0.5 * 0.7
+        factors[factor_name] = round(min(score, 1.0), 4)
+
+    return FactorScore(**factors)
