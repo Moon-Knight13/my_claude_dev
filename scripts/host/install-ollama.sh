@@ -58,7 +58,8 @@ Environment="OLLAMA_KEEP_ALIVE=30m"
 # Bind to localhost only — no network exposure
 Environment="OLLAMA_HOST=127.0.0.1:11434"
 
-# Enable AMD ROCm for 890M iGPU acceleration
+# Enable AMD iGPU for inference acceleration (Ollama drops iGPUs by default)
+Environment="OLLAMA_IGPU_ENABLE=1"
 Environment="HSA_OVERRIDE_GFX_VERSION=11.0.0"
 OVERRIDE
 
