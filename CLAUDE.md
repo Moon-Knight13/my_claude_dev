@@ -78,6 +78,11 @@ Repository-specific instructions live in `docs/PROJECT.md` — read it as well a
 this file. This contract governs security and quality gates; the project file
 covers what the repository is and how to operate it.
 
+Harness-portable rules shared with failover agents live in `docs/AGENT_RULES.md`.
+That file is the single source of truth for rules that apply regardless of which
+AI harness is running. Changes to security rules, MCP server list, source priority,
+or engagement state format should go there first, then be referenced here.
+
 Deep-dive references (read on demand, not every session):
 - `docs/SAFETY_GATES.md` — ctp-bridge, destructive-action gate, git guard, path guard details
 - `docs/TROUBLESHOOTING.md` — DNS prereqs, ECONNRESET diagnosis, debug log noise

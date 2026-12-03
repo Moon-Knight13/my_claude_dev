@@ -1,13 +1,26 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "providers": {
+    "local": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://localhost:11434/v1"
+      },
+      "models": {
+        "local/failover-coder": {
+          "modelID": "failover-coder",
+          "name": "Qwen2.5 Coder 32B (Local Ollama)",
+          "contextWindow": 16384,
+          "maxTokens": 4096,
+          "attachment": false
+        }
+      }
+    },
     "runpod": {
       "package": "@opencode/ai/providers/openai-compatible",
-      "env": [
-        "RUNPOD_API_KEY"
-      ],
+      "env": ["RUNPOD_API_KEY"],
       "settings": {
-        "baseURL": "https://e8eriptqzl8lb1-8000.proxy.runpod.net/v1"
+        "baseURL": "http://localhost:8000/v1"
       },
       "models": {
         "runpod/qwen3-coder-30b-awq": {
