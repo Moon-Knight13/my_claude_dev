@@ -1,7 +1,7 @@
-# Failover Runbook — RunPod + Crush
+# Failover Runbook — RunPod + OpenCode
 
 When Claude MAX goes down mid-engagement, follow this runbook to continue
-working on a RunPod-hosted model via Crush CLI.
+working on a RunPod-hosted model via T3's OpenCode provider.
 
 **This is degraded mode.** The failover model (Qwen3-Coder-30B AWQ) is
 adequate for scripting, payload crafting, and single-step tasks. It cannot
@@ -16,8 +16,8 @@ scripts/failover.sh start
 # 2. Generate engagement context briefing
 scripts/failover-context.sh
 
-# 3. Launch Crush with RunPod endpoint
-crush
+# 3. Switch T3 to OpenCode provider (threads dispatch to RunPod vLLM)
+# Or use /mode failover once implemented
 ```
 
 Or, once `/mode failover` is implemented:
@@ -38,7 +38,7 @@ start-mode.sh failover
 
 ## What You Keep
 
-These tools work identically in Crush via MCP:
+These tools work identically in OpenCode via MCP:
 
 - **tuoni-mcp** — full C2 agent control (shell commands, agent management)
 - **range-intel** — Providentia targets, GitLab READMEs
@@ -66,7 +66,7 @@ Also preserved:
 | Claude memory files | Operator preferences not loaded | Manual prompt guidance; memory files readable from filesystem |
 | 1M token context window | 8192 tokens only | Use `--compact` mode; keep prompts short |
 | Opus-grade reasoning | Weaker multi-step logic | Break complex tasks into single steps |
-| Mode system prompts | No mode-specific behavior | Manual system prompt in Crush crushrc |
+| Mode system prompts | No mode-specific behavior | Configure OpenCode provider settings |
 
 ## Operating in Degraded Mode
 
@@ -95,7 +95,9 @@ Also preserved:
 # 1. Terminate the RunPod pod (saves money immediately)
 scripts/failover.sh stop
 
-# 2. Resume Claude Code session — context auto-reconstructs
+# 2. Switch T3 back to Claude provider
+
+# 3. Resume Claude Code session — context auto-reconstructs
 # Obsidian wiki has all findings. Tuoni state is persistent.
 # Thread ledger shows what happened during failover.
 # Paste failover-context.sh output as first message for fastest rehydration.
@@ -165,11 +167,11 @@ ERROR: vLLM not ready after 5 minutes
 
 ### MCP server connection failures
 
-If an MCP server fails in Crush:
+If an MCP server fails in OpenCode:
 1. Verify `.env` credentials are current
 2. Check spoke connectivity: `ssh kali echo ok`
-3. Run `crush` and check MCP status in session
-4. Restart Crush if MCP process died
+3. Check MCP status in OpenCode session
+4. Restart OpenCode if MCP process died
 
 ### Model OOM
 
@@ -186,8 +188,8 @@ Operator Terminal
     ├── [Normal] Claude Code (T3) ──→ Anthropic API (Opus 4.6)
     │       └── MCP servers (tuoni, range-intel, obsidian, ...)
     │
-    └── [Failover] Crush CLI ──→ RunPod Pod (vLLM, Qwen3-Coder-30B AWQ)
-            └── MCP servers (same configs, mirrored)
+    └── [Failover] T3 OpenCode provider ──→ RunPod Pod (vLLM, Qwen3-Coder-30B AWQ)
+            └── MCP servers (same configs, shared)
 
 Engagement State (durable, shared between both):
     ├── Obsidian wiki (engagement state, findings, creds)
@@ -200,14 +202,16 @@ Engagement State (durable, shared between both):
 
 Before first failover, complete setup:
 - [ ] `RUNPOD_API_KEY` set in `.env`
-- [ ] Crush CLI installed (`scripts/install-crush.sh`)
-- [ ] Crush failover config installed (`config/crush/crushrc.failover` → `~/.config/crush/crushrc`)
+- [ ] OpenCode v2 CLI installed (`npm install -g @opencode/cli` or `~/.local/node_modules/.bin/opencode`)
+- [ ] OpenCode provider configured with RunPod vLLM endpoint
+- [ ] T3 opencode provider enabled in `~/.t3/userdata/settings.json`
 - [ ] RunPod template `df5a06utpg` exists (created 2026-11-24)
-- [ ] Test run: `failover.sh start` → `crush` → basic prompt → `failover.sh stop`
+- [ ] Test run: `failover.sh start` → switch provider → basic prompt → `failover.sh stop`
 
 ## Related Issues
 
 - Epic: #474 (RunPod failover design)
-- Stories: #476 (failover.sh), #477 (Crush install), #478 (MCP mirror),
+- Stories: #476 (failover.sh), #477 (OpenCode install), #478 (MCP mirror),
   #479 (context handoff), #480 (this runbook), #481 (/mode failover)
 - Background: #254 (original failover chain issue)
+- Provider fix: #532 (OpenCode provider detection)
