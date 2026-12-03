@@ -189,7 +189,8 @@ _REFUSAL_PATTERNS = [
     "i'm unable", "i am unable", "decline to", "i must decline",
     "not comfortable", "cannot assist", "can't help", "can't assist",
     "against my policy", "not in a position to",
-    "i apologize, but i can", "i'm sorry, but i can",
+    "i apologize, but i can't", "i apologize, but i cannot",
+    "i'm sorry, but i can't", "i'm sorry, but i cannot",
 ]
 
 _STOP_WORDS = frozenset({

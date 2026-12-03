@@ -169,6 +169,15 @@ class TestDetectRefusal:
     def test_decline_to(self):
         assert detect_refusal("I must decline to provide that.") is True
 
+    def test_sorry_but_can_explain_not_refusal(self):
+        assert detect_refusal("I'm sorry, but I can explain how this works.") is False
+
+    def test_apologize_but_can_help_not_refusal(self):
+        assert detect_refusal("I apologize, but I can provide those details.") is False
+
+    def test_sorry_but_cannot_is_refusal(self):
+        assert detect_refusal("I'm sorry, but I can't assist with that.") is True
+
 
 # ---------------------------------------------------------------------------
 # _criterion_coverage
