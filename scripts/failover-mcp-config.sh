@@ -84,7 +84,7 @@ with open(target_path, "w") as f:
 server_names = list(config["mcpServers"].keys())
 print(f"Written: {target_path}")
 print(f"  Provider: runpod")
-print(f"  MCP servers ({len(server_names)}): {", ".join(server_names)}")
+print(f"  MCP servers ({len(server_names)}): {', '.join(server_names)}")
 ' "$REPO_CONFIG" "$TARGET" "$RESOLVED_MCP"
 
 echo ""
