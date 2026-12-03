@@ -68,7 +68,7 @@ systemctl restart ollama
 
 # Wait for Ollama to be ready
 echo "  Waiting for Ollama service..."
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
     if curl -sf http://localhost:11434/api/tags &>/dev/null; then
         echo "  Service ready."
         break
