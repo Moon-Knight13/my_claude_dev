@@ -1,0 +1,11 @@
+# MCP server registry — placeholder for Phase 3.
+# Full mode-driven connection management is Story 7 (integration).
+servers:
+  tuoni-mcp:
+    criticality: critical
+  obsidian-mcp:
+    criticality: critical
+  range-intel:
+    criticality: important
+  outline-readonly:
+    criticality: optional
