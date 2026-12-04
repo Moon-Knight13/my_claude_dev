@@ -117,8 +117,8 @@ services:
       - /dev/kfd:/dev/kfd
       - /dev/dri:/dev/dri
     group_add:
-      - video
-      - render
+      - "$(getent group video | cut -d: -f3)"
+      - "$(getent group render | cut -d: -f3)"
     environment:
       - HSA_OVERRIDE_GFX_VERSION=11.0.0
       - HIP_VISIBLE_DEVICES=0
@@ -126,17 +126,22 @@ services:
     volumes:
       - ${MODEL_CACHE}:/root/.cache/huggingface:ro
       - ${TOOL_PARSER_DIR}:/opt/tool-parser:ro
-    command: >-
-      --model $MODEL_ID
-      --host 0.0.0.0
-      --port $VLLM_PORT
-      --max-model-len 16384
-      --gpu-memory-utilization 0.85
-      --tool-parser-plugin /opt/tool-parser/qwen25_coder_tool_parser.py
-      --tool-call-parser qwen2_5_coder
-      --enable-auto-tool-choice
-      --dtype auto
-      --trust-remote-code
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        pip uninstall vllm -y 2>&1 | tail -1
+        pip install --no-deps --force-reinstall --index-url https://rocm.frameworks.amd.com/whl/gfx1150/ 'vllm==0.19.1.dev3+rocm7.13.0.g72ed2b398.d20260513' 2>&1 | tail -3
+        python -m vllm.entrypoints.openai.api_server \\
+          --model $MODEL_ID \\
+          --host 0.0.0.0 \\
+          --port $VLLM_PORT \\
+          --max-model-len 16384 \\
+          --gpu-memory-utilization 0.85 \\
+          --tool-parser-plugin /opt/tool-parser/qwen2_5_coder_tool_parser.py \\
+          --tool-call-parser qwen2_5_coder \\
+          --enable-auto-tool-choice \\
+          --dtype auto \\
+          --trust-remote-code
     deploy:
       resources:
         limits:

@@ -1,0 +1,14 @@
+[Unit]
+Description=Ollama Tool-Call Proxy (port 8100 -> 11434)
+After=ollama.service
+Requires=ollama.service
+
+[Service]
+Type=simple
+User=chris
+ExecStart=/usr/bin/python3 /home/chris/Documents/my_claude_dev/scripts/host/ollama-tool-proxy.py 8100
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
