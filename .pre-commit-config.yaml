@@ -54,3 +54,10 @@ repos:
         language: script
         pass_filenames: false
         stages: [pre-commit]
+
+      - id: harness-validate
+        name: Validate harness index
+        entry: python3 scripts/harness-compile.py validate --mode all
+        language: system
+        pass_filenames: false
+        files: ^(harness/|\.claude/modes/)

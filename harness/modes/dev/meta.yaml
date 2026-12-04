@@ -1,0 +1,4 @@
+name: dev
+description: "General software development. No offensive tools, full coding toolchain."
+selectable: true
+mcp_profile: core
