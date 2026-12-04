@@ -31,15 +31,15 @@ echo ""
 # Step 1: Install Ollama
 if command -v ollama &>/dev/null; then
     CURRENT_VER="$(ollama --version 2>&1 | grep -oP '[\d.]+' | head -1)"
-    echo "[1/5] Ollama already installed: v${CURRENT_VER}"
+    echo "[1/6] Ollama already installed: v${CURRENT_VER}"
 else
-    echo "[1/5] Installing Ollama..."
+    echo "[1/6] Installing Ollama..."
     curl -fsSL https://ollama.com/install.sh | sh
     echo "  Installed: $(ollama --version 2>&1)"
 fi
 
 # Step 2: Configure systemd overrides
-echo "[2/5] Configuring systemd..."
+echo "[2/6] Configuring systemd..."
 mkdir -p /etc/systemd/system/ollama.service.d
 
 cat > /etc/systemd/system/ollama.service.d/failover.conf << 'OVERRIDE'
@@ -78,21 +78,39 @@ for _ in $(seq 1 30); do
 done
 
 # Step 3: Pull base model
-echo "[3/5] Pulling base model: $MODEL_BASE"
+echo "[3/6] Pulling base model: $MODEL_BASE"
 echo "  This downloads ~9GB. May take 5-15 min on first run."
 sudo -u "$REAL_USER" ollama pull "$MODEL_BASE"
 
 # Step 4: Create custom model from Modelfile
 if [[ -f "$MODELFILE" ]]; then
-    echo "[4/5] Creating custom model: $MODEL_CUSTOM"
+    echo "[4/6] Creating custom model: $MODEL_CUSTOM"
     sudo -u "$REAL_USER" ollama create "$MODEL_CUSTOM" -f "$MODELFILE"
 else
-    echo "[4/5] SKIP: Modelfile not found at $MODELFILE"
+    echo "[4/6] SKIP: Modelfile not found at $MODELFILE"
     echo "  Create it and run: ollama create $MODEL_CUSTOM -f $MODELFILE"
 fi
 
-# Step 5: Verify
-echo "[5/5] Verifying..."
+# Step 5: Provision tool-call proxy service
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROXY_UNIT="$SCRIPT_DIR/ollama-tool-proxy.service"
+
+if [[ -f "$PROXY_UNIT" ]]; then
+    echo "[5/6] Provisioning tool-call proxy service..."
+    cp "$PROXY_UNIT" /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now ollama-tool-proxy
+    echo "  Proxy service enabled and started."
+else
+    echo "[5/6] SKIP: Service file not found at $PROXY_UNIT"
+    echo "  Copy ollama-tool-proxy.service to scripts/host/ and re-run."
+fi
+
+# Step 6: Verify
+echo "[6/6] Verifying..."
+echo "  Services:"
+systemctl is-enabled ollama ollama-tool-proxy 2>/dev/null || true
+echo ""
 echo "  Models:"
 sudo -u "$REAL_USER" ollama list
 echo ""
@@ -110,8 +128,10 @@ for m in models:
 echo ""
 echo "=== Done ==="
 echo ""
-echo "Test: ollama run $MODEL_CUSTOM 'Write a python hello world'"
-echo "API:  curl http://localhost:11434/v1/chat/completions"
+echo "Test:  ollama run $MODEL_CUSTOM 'Write a python hello world'"
+echo "API:   curl http://localhost:11434/v1/chat/completions"
+echo "Proxy: curl http://localhost:8100/v1/chat/completions"
 echo ""
 echo "OpenCode config already points to localhost:11434/v1."
+echo "Tool-call proxy available on port 8100."
 echo "Restart T3 to pick up local model in provider list."
