@@ -1,0 +1,12 @@
+version: "1.0"
+name: my_claude_dev
+
+global_rules: rules/global.md
+
+modes:
+  platform-ops:
+    dir: modes/platform-ops
+    selectable: true
+
+harness_targets:
+  - claude
