@@ -48,6 +48,7 @@ MCP_CONFIG = os.environ.get(
     "MCP_CONFIG",
     str(Path(__file__).resolve().parent.parent.parent / ".mcp.json"),
 )
+TOOL_FILTER_CONFIG = str(Path(__file__).resolve().parent / "mcp-bridge-tools.json")
 
 log = logging.getLogger("proxy")
 
@@ -256,6 +257,7 @@ class MCPBridge:
         self._sessions = {}
         self._tools = {}
         self._schemas = []
+        self._tool_filter = {}
 
     async def start(self, config_path):
         if not HAS_MCP:
@@ -267,6 +269,13 @@ class MCPBridge:
         except (FileNotFoundError, json.JSONDecodeError) as e:
             log.warning("MCP config %s: %s — bridge disabled", config_path, e)
             return
+
+        try:
+            with open(TOOL_FILTER_CONFIG) as f:
+                self._tool_filter = json.load(f)
+            log.info("Tool filter: %s", {k: len(v) for k, v in self._tool_filter.items()})
+        except (FileNotFoundError, json.JSONDecodeError) as e:
+            log.warning("Tool filter %s: %s — all tools exposed", TOOL_FILTER_CONFIG, e)
 
         servers = config.get("mcpServers", {})
         self._exit_stack = AsyncExitStack()
@@ -282,8 +291,12 @@ class MCPBridge:
                 log.warning("MCP %s: %s", name, e)
 
         total = len(self._tools)
+        exposed = len(self._schemas)
         if total:
-            log.info("MCP bridge: %d tools from %d server(s)", total, len(self._sessions))
+            log.info(
+                "MCP bridge: %d/%d tools exposed/total from %d server(s)",
+                exposed, total, len(self._sessions),
+            )
         else:
             log.warning("MCP bridge: no tools loaded")
 
@@ -303,25 +316,29 @@ class MCPBridge:
         await session.initialize()
 
         result = await session.list_tools()
+        allowed = set(self._tool_filter.get(name, []))
+        exposed = 0
         for tool in result.tools:
             full_name = f"mcp__{name}__{tool.name}"
-            schema = {
-                "type": "function",
-                "function": {
-                    "name": full_name,
-                    "description": tool.description or "",
-                    "parameters": tool.inputSchema
-                    or {"type": "object", "properties": {}},
-                },
-            }
             self._tools[full_name] = {
                 "session": session,
                 "original_name": tool.name,
             }
-            self._schemas.append(schema)
+            if not allowed or tool.name in allowed:
+                schema = {
+                    "type": "function",
+                    "function": {
+                        "name": full_name,
+                        "description": tool.description or "",
+                        "parameters": tool.inputSchema
+                        or {"type": "object", "properties": {}},
+                    },
+                }
+                self._schemas.append(schema)
+                exposed += 1
 
         self._sessions[name] = session
-        log.info("MCP %s: %d tools", name, len(result.tools))
+        log.info("MCP %s: %d/%d tools (exposed/total)", name, exposed, len(result.tools))
 
     @property
     def tool_schemas(self):
@@ -522,6 +539,7 @@ async def handle_request(request):
                 req_body.pop("tool_choice", None)
                 has_tools = False
 
+            client_tools = len(req_body.get("tools", []))
             bridge = request.app.get("mcp_bridge")
             if bridge and bridge.tool_schemas:
                 if "tools" not in req_body:
@@ -530,6 +548,14 @@ async def handle_request(request):
                 has_tools = True
 
             body = json.dumps(req_body).encode()
+            log.info(
+                "REQ model=%s stream=%s client_tools=%d mcp_tools=%d total=%d",
+                req_model,
+                is_streaming,
+                client_tools,
+                len(bridge.tool_schemas) if bridge and bridge.tool_schemas else 0,
+                len(req_body.get("tools", [])),
+            )
         except json.JSONDecodeError:
             pass
 
