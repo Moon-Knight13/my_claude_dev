@@ -10,7 +10,7 @@
 set -euo pipefail
 
 OLLAMA_VERSION="${OLLAMA_VERSION:-latest}"
-MODEL_BASE="qwen2.5-coder:32b"
+MODEL_BASE="huihui_ai/qwen2.5-coder-abliterate:14b"
 MODEL_CUSTOM="failover-coder"
 MODELFILE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../config/ollama" && pwd)"
 MODELFILE="$MODELFILE_DIR/Modelfile.failover"
@@ -79,7 +79,7 @@ done
 
 # Step 3: Pull base model
 echo "[3/5] Pulling base model: $MODEL_BASE"
-echo "  This downloads ~20GB. May take 10-30 min on first run."
+echo "  This downloads ~9GB. May take 5-15 min on first run."
 sudo -u "$REAL_USER" ollama pull "$MODEL_BASE"
 
 # Step 4: Create custom model from Modelfile

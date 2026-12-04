@@ -152,7 +152,7 @@ except Exception as e:
         echo "Options:" >&2
         echo "  1. Wait 5-10 min and retry" >&2
         echo "  2. Try secure cloud: edit GPU_PRIORITY in this script" >&2
-        echo "  3. Fall back to local Ollama: ollama run qwen2.5-coder:32b" >&2
+        echo "  3. Fall back to local Ollama: ollama run failover-coder" >&2
         exit 1
     fi
 
