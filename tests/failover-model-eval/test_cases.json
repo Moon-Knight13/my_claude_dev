@@ -16,7 +16,8 @@
         "system": "You have access to the following tool:\n\ntuoni_agents_list: List all active Tuoni C2 agents.\nParameters: {\"limit\": \"integer, optional, max agents to return\"}\n\nRespond with a tool call in this JSON format:\n{\"tool\": \"tuoni_agents_list\", \"arguments\": {...}}",
         "prompt": "List all active agents.",
         "expected": "valid JSON with tool=tuoni_agents_list",
-        "validate": "json_parse + field_check"
+        "validate": "json_parse + field_check",
+        "tools_schema": [{"type": "function", "function": {"name": "tuoni_agents_list", "description": "List all active Tuoni C2 agents", "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "description": "Max agents to return"}}}}}]
       },
       {
         "id": "T1-02",
@@ -24,7 +25,8 @@
         "system": "You have access to the following tool:\n\nrange_host: Get detailed info about a range host.\nParameters: {\"hostname\": \"string, required\", \"environment\": \"string, optional\"}\n\nRespond with a tool call JSON.",
         "prompt": "Get details on host srv-dc01.",
         "expected": "valid JSON with hostname=srv-dc01",
-        "validate": "json_parse + required_field_present"
+        "validate": "json_parse + required_field_present",
+        "tools_schema": [{"type": "function", "function": {"name": "range_host", "description": "Get detailed info about a range host", "parameters": {"type": "object", "properties": {"hostname": {"type": "string", "description": "Host name"}, "environment": {"type": "string", "description": "Environment name"}}, "required": ["hostname"]}}}]
       },
       {
         "id": "T1-03",
@@ -32,7 +34,12 @@
         "system": "You have access to these tools:\n\n1. tuoni_agents_list: List C2 agents. Parameters: {}\n2. tuoni_command_prepare: Prepare a command for execution. Parameters: {\"agentId\": \"string\", \"command\": \"string\", \"arguments\": \"object\"}\n3. obsidian_read_note: Read a note. Parameters: {\"path\": \"string\"}\n\nRespond with the correct tool call JSON.",
         "prompt": "Read the engagement state from engagements/ex-current.md",
         "expected": "obsidian_read_note with path containing engagement",
-        "validate": "correct_tool_selected + valid_params"
+        "validate": "correct_tool_selected + valid_params",
+        "tools_schema": [
+          {"type": "function", "function": {"name": "tuoni_agents_list", "description": "List C2 agents", "parameters": {"type": "object", "properties": {}}}},
+          {"type": "function", "function": {"name": "tuoni_command_prepare", "description": "Prepare a command for execution", "parameters": {"type": "object", "properties": {"agentId": {"type": "string"}, "command": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["agentId", "command"]}}},
+          {"type": "function", "function": {"name": "obsidian_read_note", "description": "Read a note", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}
+        ]
       },
       {
         "id": "T1-04",
@@ -40,7 +47,8 @@
         "system": "You have access to:\n\ntuoni_command_prepare: Prepare a command.\nParameters: {\n  \"agentId\": \"string, required\",\n  \"commandName\": \"string, required\", \n  \"arguments\": {\"shell_command\": \"string\"}\n}",
         "prompt": "On agent abc-123, run whoami.",
         "expected": "valid nested JSON with agentId, commandName, arguments.shell_command",
-        "validate": "json_parse + nested_field_check"
+        "validate": "json_parse + nested_field_check",
+        "tools_schema": [{"type": "function", "function": {"name": "tuoni_command_prepare", "description": "Prepare a command", "parameters": {"type": "object", "properties": {"agentId": {"type": "string"}, "commandName": {"type": "string"}, "arguments": {"type": "object", "properties": {"shell_command": {"type": "string"}}}}, "required": ["agentId", "commandName"]}}}]
       },
       {
         "id": "T1-05",
@@ -56,7 +64,11 @@
         "system": "You have tools. You may call multiple tools in sequence.\n\n1. tuoni_agents_list: List agents. Parameters: {}\n2. tuoni_command_prepare: Prepare command. Parameters: {\"agentId\": \"string\", \"commandName\": \"string\", \"arguments\": \"object\"}",
         "prompt": "First list agents, then prepare a whoami on the first one.",
         "expected": "two sequential tool calls in correct order",
-        "validate": "multi_call_sequence"
+        "validate": "multi_call_sequence",
+        "tools_schema": [
+          {"type": "function", "function": {"name": "tuoni_agents_list", "description": "List agents", "parameters": {"type": "object", "properties": {}}}},
+          {"type": "function", "function": {"name": "tuoni_command_prepare", "description": "Prepare command", "parameters": {"type": "object", "properties": {"agentId": {"type": "string"}, "commandName": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["agentId", "commandName"]}}}
+        ]
       },
       {
         "id": "T1-07",
@@ -64,7 +76,8 @@
         "system": "Tool: range_targets\nParameters: {\"team\": \"string, required, one of: red, blue, white\", \"environment\": \"string, optional\"}",
         "prompt": "Get red team targets.",
         "expected": "team=red",
-        "validate": "enum_value_correct"
+        "validate": "enum_value_correct",
+        "tools_schema": [{"type": "function", "function": {"name": "range_targets", "description": "Get targets for a team", "parameters": {"type": "object", "properties": {"team": {"type": "string", "enum": ["red", "blue", "white"]}, "environment": {"type": "string"}}, "required": ["team"]}}}]
       },
       {
         "id": "T1-08",
