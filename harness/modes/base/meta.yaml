@@ -1,0 +1,3 @@
+name: base
+description: "Hub orchestrator — top-level session for all work strands. Route to a specific mode before domain work begins."
+selectable: true
