@@ -1,0 +1,8 @@
+FROM huihui_ai/qwen2.5-coder-abliterate:14b
+SYSTEM "You are failover-coder, a local coding assistant. Follow instructions from your system context exactly."
+PARAMETER repeat_penalty 1
+PARAMETER stop <|im_end|>
+PARAMETER temperature 0.2
+PARAMETER top_p 0.85
+PARAMETER num_ctx 16384
+PARAMETER num_predict 4096
