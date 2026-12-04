@@ -17,12 +17,72 @@ from urllib.error import URLError
 OLLAMA_URL = "http://localhost:11434"
 PROXY_PORT = 8100
 
-TOOL_CALL_PATTERNS = [
-    re.compile(r'```(?:json)?\s*(\{[^`]*?"(?:name|tool)"[^`]*?"(?:arguments|parameters)"[^`]*?\})\s*```', re.DOTALL),
-    re.compile(r'<tool_call>\s*(\{.*?\})\s*</tool_call>', re.DOTALL),
-    re.compile(r'<tools>\s*(\{.*?\})\s*</tools>', re.DOTALL),
-    re.compile(r'^(\{[^{]*?"(?:name|tool)"[^}]*?"(?:arguments|parameters)"[^}]*?\})$', re.MULTILINE | re.DOTALL),
-]
+_FENCE_RE = re.compile(r'```(?:json)?\s*(.*?)\s*```', re.DOTALL)
+_TAG_RE = re.compile(r'<(?:tool_call|tools)>\s*(.*?)\s*</(?:tool_call|tools)>', re.DOTALL)
+_call_counter = 0
+
+
+def _next_call_id():
+    global _call_counter
+    _call_counter += 1
+    return f"call_{_call_counter}"
+
+
+def _try_parse_tool_call(text):
+    """Try to parse text as a tool call JSON object."""
+    try:
+        obj = json.loads(text)
+        name = obj.get("name") or obj.get("tool", "")
+        args = obj.get("arguments") or obj.get("parameters", {})
+        if name:
+            return {
+                "id": _next_call_id(),
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "arguments": json.dumps(args) if isinstance(args, dict) else str(args),
+                },
+            }
+    except (json.JSONDecodeError, AttributeError):
+        pass
+    return None
+
+
+def _find_json_objects(text):
+    """Find complete JSON objects using brace counting."""
+    results = []
+    i = 0
+    while i < len(text):
+        if text[i] == '{':
+            depth = 0
+            start = i
+            in_string = False
+            escape = False
+            for j in range(i, len(text)):
+                c = text[j]
+                if escape:
+                    escape = False
+                    continue
+                if c == '\\' and in_string:
+                    escape = True
+                    continue
+                if c == '"' and not escape:
+                    in_string = not in_string
+                    continue
+                if not in_string:
+                    if c == '{':
+                        depth += 1
+                    elif c == '}':
+                        depth -= 1
+                        if depth == 0:
+                            results.append((text[start:j+1], start, j+1))
+                            i = j + 1
+                            break
+            else:
+                i += 1
+        else:
+            i += 1
+    return results
 
 
 def extract_tool_calls(content):
@@ -30,28 +90,29 @@ def extract_tool_calls(content):
     tool_calls = []
     cleaned = content
 
-    for pattern in TOOL_CALL_PATTERNS:
-        for match in pattern.finditer(content):
-            try:
-                raw = match.group(1).strip()
-                call = json.loads(raw)
-                name = call.get("name") or call.get("tool", "")
-                args = call.get("arguments") or call.get("parameters", {})
-                if name:
-                    tool_calls.append({
-                        "id": f"call_{len(tool_calls)}",
-                        "type": "function",
-                        "function": {
-                            "name": name,
-                            "arguments": json.dumps(args) if isinstance(args, dict) else str(args),
-                        },
-                    })
-                    cleaned = cleaned.replace(match.group(0), "").strip()
-            except (json.JSONDecodeError, AttributeError):
-                continue
+    for match in _FENCE_RE.finditer(content):
+        call = _try_parse_tool_call(match.group(1).strip())
+        if call:
+            tool_calls.append(call)
+            cleaned = cleaned.replace(match.group(0), "").strip()
 
-        if tool_calls:
-            break
+    if tool_calls:
+        return tool_calls, cleaned
+
+    for match in _TAG_RE.finditer(content):
+        call = _try_parse_tool_call(match.group(1).strip())
+        if call:
+            tool_calls.append(call)
+            cleaned = cleaned.replace(match.group(0), "").strip()
+
+    if tool_calls:
+        return tool_calls, cleaned
+
+    for obj_str, start, end in _find_json_objects(content):
+        call = _try_parse_tool_call(obj_str)
+        if call:
+            tool_calls.append(call)
+            cleaned = cleaned.replace(content[start:end], "").strip()
 
     return tool_calls, cleaned
 
