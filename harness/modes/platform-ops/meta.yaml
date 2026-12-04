@@ -1,4 +1,4 @@
 name: platform-ops
-description: "Framework self-maintenance. Full MCP access for diagnostics and spoke health."
+description: "Framework self-maintenance. No offensive tools, no range connectivity required."
 selectable: true
 mcp_profile: full

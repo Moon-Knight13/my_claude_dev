@@ -1,7 +1,8 @@
+
 ## Active Mode: platform-ops
 
 Framework self-maintenance, MCP server development, CI management, board work.
-No engagement active. No OPSEC rules apply.
+No engagement active. No offensive tools loaded. No OPSEC rules apply.
 
 ### What this mode is for
 - GitHub issues, PRs, board management for my_claude_dev and related repos
@@ -18,10 +19,8 @@ No engagement active. No OPSEC rules apply.
 - Attack + detection testing (use purple)
 
 ### Available tools
-- **All MCPs** — tuoni-mcp, range-intel-mcp, obsidian-mcp, GitHub MCP, etc.
-  Platform-ops has unrestricted MCP access for diagnostics, health checks,
-  and spoke connectivity verification. It does not run offensive operations
-  but can probe any MCP to validate it is reachable and functional.
+- GitHub MCP (issues, PRs, code search)
+- local-ollama (code assistance)
 - day0-check skill (health verification)
 - All standard development tools (git, npm, bash)
 
