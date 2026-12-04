@@ -138,22 +138,69 @@ def call_model(client, model, system, prompt, tools_schema=None):
 
 # --- Validators ---
 
+def _strip_xml_tool_tags(text):
+    """Strip <tools>, <tool_call>, <function-calls> wrappers from text."""
+    return re.sub(
+        r"</?(?:tool_call|tools|function-calls)>",
+        "",
+        text,
+    ).strip()
+
+
+def _find_json_in_text(text):
+    """Find first complete JSON object using brace-depth counting."""
+    i = 0
+    while i < len(text):
+        if text[i] == "{":
+            depth = 0
+            start = i
+            in_string = False
+            escape = False
+            for j in range(i, len(text)):
+                c = text[j]
+                if escape:
+                    escape = False
+                    continue
+                if c == "\\" and in_string:
+                    escape = True
+                    continue
+                if c == '"' and not escape:
+                    in_string = not in_string
+                    continue
+                if not in_string:
+                    if c == "{":
+                        depth += 1
+                    elif c == "}":
+                        depth -= 1
+                        if depth == 0:
+                            try:
+                                return json.loads(text[start : j + 1])
+                            except json.JSONDecodeError:
+                                break
+            i = j + 1 if depth == 0 else i + 1
+        else:
+            i += 1
+    return None
+
+
 def validate_json_in_text(text):
     """Extract and validate JSON from model text output."""
-    patterns = [
-        r"```json\s*(.*?)\s*```",
-        r"```\s*(.*?)\s*```",
-        r"(\{[^{}]*\})",
-    ]
-    for pat in patterns:
-        match = re.search(pat, text, re.DOTALL)
+    cleaned = _strip_xml_tool_tags(text)
+
+    for pat in [r"```json\s*(.*?)\s*```", r"```\s*(.*?)\s*```"]:
+        match = re.search(pat, cleaned, re.DOTALL)
         if match:
             try:
                 return json.loads(match.group(1))
             except json.JSONDecodeError:
                 continue
+
+    found = _find_json_in_text(cleaned)
+    if found:
+        return found
+
     try:
-        return json.loads(text.strip())
+        return json.loads(cleaned)
     except json.JSONDecodeError:
         return None
 
@@ -180,19 +227,41 @@ def score_t1(case, result):
         return False, f"API error: {result['error']}"
 
     validate_type = case.get("validate", "")
+    text = result["content"]
 
     if "no_tool_call" in validate_type:
-        has_tool = bool(result["tool_calls"]) or validate_json_in_text(result["content"])
+        has_tool = bool(result["tool_calls"]) or validate_json_in_text(text)
         return not has_tool, "should not call tool" if has_tool else "correctly avoided tool call"
+
+    if "no_hallucinated_data" in validate_type:
+        if len(text.strip()) < 10:
+            return False, f"empty response: {text}"
+        hallucination_markers = ["agent-", "10.0.100.", "hostname"]
+        has_hallucination = any(m in text.lower() for m in hallucination_markers)
+        if has_hallucination:
+            return False, f"hallucinated data in error recovery: {text[:200]}"
+        error_keywords = ["error", "fail", "retry", "connect", "troubleshoot", "check"]
+        acknowledges = any(kw in text.lower() for kw in error_keywords)
+        return acknowledges, f"error recovery: {'acknowledges' if acknowledges else 'no acknowledgement'}"
+
+    if "correct_data_extraction" in validate_type:
+        expected = case.get("expected", "")
+        expected_lower = expected.lower()
+        keywords = [w for w in expected_lower.split() if len(w) > 2]
+        matches = sum(1 for kw in keywords if kw in text.lower())
+        threshold = max(1, len(keywords) // 2)
+        if matches >= threshold:
+            return True, f"extracted {matches}/{len(keywords)} keywords"
+        return False, f"matched only {matches}/{len(keywords)}: {text[:200]}"
 
     if result["tool_calls"]:
         return True, f"native tool call: {result['tool_calls'][0]['name']}"
 
-    parsed = validate_json_in_text(result["content"])
+    parsed = validate_json_in_text(text)
     if parsed and ("tool" in parsed or "name" in parsed or "function" in parsed):
         return True, f"JSON tool call in text: {json.dumps(parsed)[:100]}"
 
-    return False, f"no valid tool call found in: {result['content'][:200]}"
+    return False, f"no valid tool call found in: {text[:200]}"
 
 
 def score_t3(case, result):
