@@ -1,0 +1,4 @@
+name: homelab
+description: "Homelab IaC development and network management. Non-destructive default, dry-run-first. No offensive tools, no range."
+selectable: true
+mcp_profile: core

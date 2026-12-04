@@ -1,0 +1,5 @@
+name: bounty
+description: "Bug bounty hunting. Program policy scoped, web-focused, no C2."
+selectable: true
+inherits: offensive-base
+mcp_profile: core
