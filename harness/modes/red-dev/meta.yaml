@@ -1,0 +1,5 @@
+name: red-dev
+description: "Exploit development, reverse engineering, CVE research. Test range only."
+selectable: true
+inherits: offensive-base
+mcp_profile: offensive

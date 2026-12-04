@@ -1,0 +1,5 @@
+name: purple
+description: "Attack + detection testing. Red-team skills with detection validation and scoring."
+selectable: true
+inherits: offensive-base
+mcp_profile: offensive

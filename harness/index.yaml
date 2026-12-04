@@ -1,0 +1,34 @@
+version: "1.0"
+name: my_claude_dev
+
+priority_order:
+  - security
+  - correctness
+  - maintainability
+  - delivery_speed
+  - token_efficiency
+
+global_rules: rules/global.md
+glossary: rules/glossary.md
+
+modes:
+  base:           { dir: modes/base,           selectable: true }
+  platform-ops:   { dir: modes/platform-ops,   selectable: true }
+  red-team:       { dir: modes/red-team,       selectable: true, inherits: offensive-base }
+  red-dev:        { dir: modes/red-dev,        selectable: true, inherits: offensive-base }
+  purple:         { dir: modes/purple,         selectable: true, inherits: offensive-base }
+  green-dev:      { dir: modes/green-dev,      selectable: true }
+  dev:            { dir: modes/dev,            selectable: true }
+  homelab:        { dir: modes/homelab,        selectable: true }
+  3d-print:       { dir: modes/3d-print,       selectable: true }
+  ctf:            { dir: modes/ctf,            selectable: true, inherits: offensive-base }
+  pentest:        { dir: modes/pentest,        selectable: true, inherits: offensive-base }
+  bounty:         { dir: modes/bounty,         selectable: true, inherits: offensive-base }
+  offensive-base: { dir: modes/offensive-base, selectable: false }
+
+project_routes: modes/project-routes.yaml
+harness_targets:
+  - claude
+  - opencode
+  - cursor
+  - aider

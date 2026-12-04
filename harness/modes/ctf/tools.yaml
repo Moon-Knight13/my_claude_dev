@@ -1,0 +1,9 @@
+# ctf mode — CTF platform challenges (HTB/THM/PG) + range-based CTFs.
+# No OPSEC constraints. Flag-oriented.
+# Allow: cve, hacktricks, lolbins, mitre, hashcat, RE tools,
+#        tuoni (C2 for range CTFs), obsidian (progress tracking),
+#        bloodhound (AD enumeration), range-intel (graceful empty if unavailable).
+# Deny: outline (range wiki, not relevant to CTF).
+deny:
+  - "mcp__outline-readonly__*"
+  - "mcp__outline-write__*"
