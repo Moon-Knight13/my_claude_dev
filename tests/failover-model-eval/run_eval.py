@@ -237,7 +237,8 @@ def run_category(client, model, category_name, category_data, case_filter=None):
         if case_filter and case["id"] != case_filter:
             continue
 
-        print(f"  {case['id']}: {case['name']}...", end=" ", flush=True)
+        case_name = case.get("name", case["id"])
+        print(f"  {case['id']}: {case_name}...", end=" ", flush=True)
 
         system = case.get("system", category_data.get("context", ""))
         prompt = case.get("prompt", "")
@@ -264,7 +265,7 @@ def run_category(client, model, category_name, category_data, case_filter=None):
 
         results.append({
             "case_id": case["id"],
-            "case_name": case["name"],
+            "case_name": case_name,
             "passed": passed,
             "notes": notes,
             "latency_s": result.get("latency_s"),
