@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import sys
+from collections import Counter
 
 from aiohttp import ClientSession, ClientTimeout, web
 
@@ -196,6 +197,27 @@ async def _emit_tool_calls(response, chat_id, model, tool_calls):
 
 
 # ---------------------------------------------------------------------------
+# Loop detection
+# ---------------------------------------------------------------------------
+
+def _detect_loop(messages, threshold=3):
+    """Check if conversation shows repeated identical tool calls."""
+    if len(messages) < 6:
+        return False
+    recent_calls = []
+    for msg in messages[-6:]:
+        if msg.get("role") == "assistant" and msg.get("tool_calls"):
+            for tc in msg["tool_calls"]:
+                fn = tc.get("function", {})
+                recent_calls.append(f"{fn.get('name')}:{fn.get('arguments')}")
+    if len(recent_calls) >= threshold:
+        counts = Counter(recent_calls)
+        if counts.most_common(1)[0][1] >= threshold:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------
 # Request handler
 # ---------------------------------------------------------------------------
 
@@ -217,6 +239,13 @@ async def handle_request(request):
             is_streaming = bool(req_body.get("stream"))
             has_tools = bool(req_body.get("tools"))
             req_model = req_body.get("model", "")
+
+            if has_tools and _detect_loop(req_body.get("messages", [])):
+                log.warning("Loop detected — stripping tools to force text response")
+                del req_body["tools"]
+                req_body.pop("tool_choice", None)
+                body = json.dumps(req_body).encode()
+                has_tools = False
         except json.JSONDecodeError:
             pass
 
