@@ -1,0 +1,30 @@
+{
+  "obsidian-mcp": [
+    "obsidian_list_vaults",
+    "obsidian_read_note",
+    "obsidian_search_vault",
+    "obsidian_create_note",
+    "obsidian_edit_note"
+  ],
+  "tuoni-mcp": [
+    "tuoni_agents_list",
+    "tuoni_commands_search",
+    "tuoni_command_describe",
+    "tuoni_command_prepare",
+    "tuoni_operation_execute",
+    "tuoni_command_get",
+    "tuoni_hosts_list",
+    "tuoni_credentials_list"
+  ],
+  "range-intel": [
+    "range_environments",
+    "range_targets",
+    "range_host",
+    "range_vuln_lookup"
+  ],
+  "outline-readonly": [
+    "outline_search",
+    "outline_read_document",
+    "outline_list_collections"
+  ]
+}
