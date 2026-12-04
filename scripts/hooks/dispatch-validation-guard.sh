@@ -81,9 +81,26 @@ if [[ -f "$PENDING_FILE" ]]; then
     esac
 fi
 
-# --- Rule 1: Block delegate_task from master ---
+# --- Rule 1: Block delegate_task from master (except cross-provider) ---
 if [[ "$tool_name" == "mcp__t3-code__delegate_task" ]]; then
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Master dispatch discipline: use t3_thread_launch for thread dispatch, not delegate_task. delegate_task is for child threads only."}}\n'
+    provider="$(printf '%s' "$input" | python3 -I -c '
+import sys, json
+try:
+    data = json.load(sys.stdin)
+    ti = data.get("tool_input", {})
+    if isinstance(ti, str):
+        ti = json.loads(ti)
+    target = ti.get("target", {})
+    print(target.get("providerInstanceId", "claudeAgent"))
+except Exception:
+    print("claudeAgent")
+' 2>/dev/null || echo "claudeAgent")"
+    if [[ "$provider" != "claudeAgent" ]]; then
+        # Cross-provider dispatch requires delegate_task — allow
+        printf '%s\n' "$(date +%s)" > "$PENDING_FILE"
+        exit 0
+    fi
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Master dispatch discipline: use t3_thread_launch for thread dispatch, not delegate_task. delegate_task is for child threads only. Exception: cross-provider dispatch (set target.providerInstanceId)."}}\n'
     exit 0
 fi
 
