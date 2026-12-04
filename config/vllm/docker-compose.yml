@@ -1,0 +1,38 @@
+services:
+  vllm:
+    image: rocm/vllm:rocm7.13.0_gfx1150_ubuntu24.04_py3.13_pytorch_2.10.0_vllm_0.19.1
+    container_name: vllm-failover
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8100:8100"
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - video
+      - render
+    environment:
+      - HSA_OVERRIDE_GFX_VERSION=11.0.0
+      - HIP_VISIBLE_DEVICES=0
+      - HF_TOKEN=${HF_TOKEN}
+    volumes:
+      - /home/chris/.cache/huggingface:/root/.cache/huggingface:ro
+      - /home/chris/Documents/my_claude_dev/config/vllm/tool-parser:/opt/tool-parser:ro
+    command: >-
+      --model criscar22/Qwen2.5-Coder-14B-Instruct-abliterated
+      --host 0.0.0.0
+      --port 8100
+      --max-model-len 16384
+      --gpu-memory-utilization 0.85
+      --tool-parser-plugin /opt/tool-parser/qwen25_coder_tool_parser.py
+      --tool-call-parser qwen2_5_coder
+      --enable-auto-tool-choice
+      --dtype auto
+      --trust-remote-code
+    deploy:
+      resources:
+        limits:
+          memory: 70G
+    shm_size: '4g'
+    security_opt:
+      - seccomp=unconfined

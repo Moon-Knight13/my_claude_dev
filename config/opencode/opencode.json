@@ -4,12 +4,12 @@
     "local": {
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://localhost:11434/v1"
+        "baseURL": "http://localhost:8100/v1"
       },
       "models": {
         "local/failover-coder": {
-          "modelID": "failover-coder",
-          "name": "Qwen2.5 Coder 14B Abliterated (Local Ollama)",
+          "modelID": "criscar22/Qwen2.5-Coder-14B-Instruct-abliterated",
+          "name": "Qwen2.5 Coder 14B Abliterated (Local vLLM)",
           "contextWindow": 16384,
           "maxTokens": 4096,
           "attachment": false

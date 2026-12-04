@@ -124,3 +124,4 @@ playbooks/inventory.ini
 playbooks/files/*.jar
 playbooks/files/*.pub
 !playbooks/files/*.pub.example
+config/vllm/tool-parser/
