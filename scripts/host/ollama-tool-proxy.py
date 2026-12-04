@@ -1,25 +1,53 @@
 #!/usr/bin/env python3
-"""SSE-aware proxy that adds structured tool_calls to Ollama responses.
+"""SSE-aware proxy with MCP bridge for Ollama tool call translation.
 
 Qwen2.5-Coder on Ollama outputs tool calls as JSON in content text,
 ignoring <tool_call> XML tags. This proxy intercepts OpenAI-compatible
 responses, detects tool calls in streamed content, and re-emits them
 as structured tool_calls in SSE delta format.
 
+Additionally connects as MCP client to priority servers (obsidian,
+tuoni, range-intel, outline), injects their tool schemas into requests,
+and executes mcp__* tool calls directly — bypassing T3's missing MCP
+bridge for the OpenCode failover provider.
+
 Listens on :8100, forwards to Ollama on :11434.
+
+Requires: aiohttp, mcp  (mcp-servers/.venv has both)
+Run via:  mcp-servers/.venv/bin/python3 scripts/host/ollama-tool-proxy.py
 """
 import asyncio
 import json
 import logging
+import os
 import re
 import sys
 from collections import Counter
+from contextlib import AsyncExitStack
+from datetime import timedelta
+from pathlib import Path
 
 from aiohttp import ClientSession, ClientTimeout, web
+
+try:
+    from mcp import ClientSession as MCPClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    HAS_MCP = True
+except ImportError:
+    HAS_MCP = False
 
 OLLAMA_URL = "http://localhost:11434"
 PROXY_PORT = 8100
 OLLAMA_TIMEOUT = ClientTimeout(total=600, sock_read=300)
+
+MCP_MAX_TURNS = 10
+MCP_CALL_TIMEOUT = timedelta(seconds=60)
+PRIORITY_SERVERS = ["obsidian-mcp", "tuoni-mcp", "range-intel", "outline-readonly"]
+MCP_CONFIG = os.environ.get(
+    "MCP_CONFIG",
+    str(Path(__file__).resolve().parent.parent.parent / ".mcp.json"),
+)
 
 log = logging.getLogger("proxy")
 
@@ -130,6 +158,7 @@ def extract_tool_calls(content):
 # SSE helpers
 # ---------------------------------------------------------------------------
 
+
 def _build_chunk(chat_id, model, delta, finish_reason=None):
     """Build an SSE chunk in OpenAI chat.completion.chunk format."""
     return {
@@ -196,9 +225,254 @@ async def _emit_tool_calls(response, chat_id, model, tool_calls):
     await response.write(b"data: [DONE]\n\n")
 
 
+async def _emit_text_sse(response, chat_id, model, content):
+    """Emit a text response as SSE delta chunks."""
+    await response.write(
+        _sse_encode(_build_chunk(chat_id, model, {"role": "assistant"}))
+    )
+    step = 120
+    for pos in range(0, max(len(content), 1), step):
+        piece = content[pos : pos + step]
+        if piece:
+            await response.write(
+                _sse_encode(_build_chunk(chat_id, model, {"content": piece}))
+            )
+    await response.write(
+        _sse_encode(_build_chunk(chat_id, model, {}, finish_reason="stop"))
+    )
+    await response.write(b"data: [DONE]\n\n")
+
+
+# ---------------------------------------------------------------------------
+# MCP Bridge
+# ---------------------------------------------------------------------------
+
+
+class MCPBridge:
+    """Connect to MCP servers as stdio clients, serve tool schemas and calls."""
+
+    def __init__(self):
+        self._exit_stack = None
+        self._sessions = {}
+        self._tools = {}
+        self._schemas = []
+
+    async def start(self, config_path):
+        if not HAS_MCP:
+            log.warning("MCP SDK not installed — bridge disabled")
+            return
+        try:
+            with open(config_path) as f:
+                config = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError) as e:
+            log.warning("MCP config %s: %s — bridge disabled", config_path, e)
+            return
+
+        servers = config.get("mcpServers", {})
+        self._exit_stack = AsyncExitStack()
+        await self._exit_stack.__aenter__()
+
+        for name in PRIORITY_SERVERS:
+            if name not in servers:
+                log.info("MCP %s: not in config, skipped", name)
+                continue
+            try:
+                await self._connect(name, servers[name])
+            except Exception as e:
+                log.warning("MCP %s: %s", name, e)
+
+        total = len(self._tools)
+        if total:
+            log.info("MCP bridge: %d tools from %d server(s)", total, len(self._sessions))
+        else:
+            log.warning("MCP bridge: no tools loaded")
+
+    async def _connect(self, name, config):
+        params = StdioServerParameters(
+            command=config["command"],
+            args=config.get("args", []),
+            env=config.get("env"),
+            cwd=config.get("cwd"),
+        )
+        read, write = await self._exit_stack.enter_async_context(
+            stdio_client(params)
+        )
+        session = await self._exit_stack.enter_async_context(
+            MCPClientSession(read, write)
+        )
+        await session.initialize()
+
+        result = await session.list_tools()
+        for tool in result.tools:
+            full_name = f"mcp__{name}__{tool.name}"
+            schema = {
+                "type": "function",
+                "function": {
+                    "name": full_name,
+                    "description": tool.description or "",
+                    "parameters": tool.inputSchema
+                    or {"type": "object", "properties": {}},
+                },
+            }
+            self._tools[full_name] = {
+                "session": session,
+                "original_name": tool.name,
+            }
+            self._schemas.append(schema)
+
+        self._sessions[name] = session
+        log.info("MCP %s: %d tools", name, len(result.tools))
+
+    @property
+    def tool_schemas(self):
+        return self._schemas
+
+    def is_mcp_call(self, name):
+        return name in self._tools
+
+    def has_mcp_calls(self, tool_calls):
+        return any(
+            self.is_mcp_call(tc.get("function", {}).get("name", ""))
+            for tc in tool_calls
+        )
+
+    async def call_tool(self, name, arguments):
+        info = self._tools.get(name)
+        if not info:
+            return f"Error: unknown MCP tool {name}"
+        try:
+            result = await info["session"].call_tool(
+                info["original_name"],
+                arguments,
+                read_timeout_seconds=MCP_CALL_TIMEOUT,
+            )
+            parts = []
+            for block in result.content:
+                if hasattr(block, "text"):
+                    parts.append(block.text)
+                elif hasattr(block, "data"):
+                    parts.append(str(block.data))
+                else:
+                    parts.append(str(block))
+            text = "\n".join(parts)
+            return f"Error: {text}" if result.isError else text
+        except Exception as e:
+            log.error("MCP %s: %s", name, e)
+            return f"Error: {name} — {e}"
+
+    async def stop(self):
+        if self._exit_stack:
+            try:
+                await self._exit_stack.aclose()
+            except Exception as e:
+                log.warning("MCP bridge cleanup: %s", e)
+
+
+# ---------------------------------------------------------------------------
+# MCP loop helpers
+# ---------------------------------------------------------------------------
+
+
+async def _query_ollama(http_session, messages, tools, model):
+    """Non-streaming Ollama request with tool call extraction."""
+    body = json.dumps(
+        {"model": model, "messages": messages, "tools": tools, "stream": False}
+    )
+    try:
+        resp = await http_session.post(
+            f"{OLLAMA_URL}/v1/chat/completions",
+            data=body,
+            headers={"Content-Type": "application/json"},
+        )
+        data = await resp.read()
+        resp_json = json.loads(data)
+    except Exception as e:
+        log.error("Ollama query: %s", e)
+        return {
+            "choices": [
+                {
+                    "message": {"content": f"Ollama error: {e}"},
+                    "finish_reason": "stop",
+                }
+            ]
+        }
+
+    for choice in resp_json.get("choices", []):
+        msg = choice.get("message", {})
+        content = msg.get("content", "")
+        if content and not msg.get("tool_calls"):
+            extracted, cleaned = extract_tool_calls(content)
+            if extracted:
+                msg["tool_calls"] = extracted
+                msg["content"] = cleaned or None
+                choice["finish_reason"] = "tool_calls"
+    return resp_json
+
+
+async def _run_mcp_loop(
+    http_session, bridge, messages, tools, model, tool_calls, content
+):
+    """Execute MCP calls in internal loop until text or non-MCP calls only."""
+    for turn in range(MCP_MAX_TURNS):
+        mcp_calls = [
+            tc
+            for tc in tool_calls
+            if bridge.is_mcp_call(tc.get("function", {}).get("name", ""))
+        ]
+        if not mcp_calls:
+            return content, tool_calls
+
+        assistant_msg = {"role": "assistant", "tool_calls": tool_calls}
+        if content:
+            assistant_msg["content"] = content
+        messages.append(assistant_msg)
+
+        for tc in mcp_calls:
+            fn = tc.get("function", {})
+            args_raw = fn.get("arguments", "{}")
+            try:
+                args = json.loads(args_raw) if isinstance(args_raw, str) else (args_raw or {})
+            except (json.JSONDecodeError, TypeError):
+                args = {}
+            if not isinstance(args, dict):
+                args = {}
+            result_text = await bridge.call_tool(fn["name"], args)
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": tc.get("id", _next_call_id()),
+                    "content": result_text,
+                }
+            )
+
+        for tc in tool_calls:
+            if not bridge.is_mcp_call(tc.get("function", {}).get("name", "")):
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tc.get("id", _next_call_id()),
+                        "content": "Host-managed tool — not available in MCP bridge context.",
+                    }
+                )
+
+        log.info("MCP turn %d: %d call(s)", turn + 1, len(mcp_calls))
+
+        resp_json = await _query_ollama(http_session, messages, tools, model)
+        msg = resp_json.get("choices", [{}])[0].get("message", {})
+        content = msg.get("content", "") or ""
+        tool_calls = msg.get("tool_calls", [])
+
+        if not tool_calls:
+            return content, []
+
+    log.warning("MCP loop max turns (%d)", MCP_MAX_TURNS)
+    return content or "MCP operation limit reached.", []
+
+
 # ---------------------------------------------------------------------------
 # Loop detection
 # ---------------------------------------------------------------------------
+
 
 def _detect_loop(messages, threshold=3):
     """Check if conversation shows repeated identical tool calls."""
@@ -221,6 +495,7 @@ def _detect_loop(messages, threshold=3):
 # Request handler
 # ---------------------------------------------------------------------------
 
+
 async def handle_request(request):
     path = request.path
     method = request.method
@@ -232,6 +507,7 @@ async def handle_request(request):
     is_streaming = False
     has_tools = False
     req_model = ""
+    req_body = None
 
     if is_chat and body:
         try:
@@ -244,8 +520,16 @@ async def handle_request(request):
                 log.warning("Loop detected — stripping tools to force text response")
                 del req_body["tools"]
                 req_body.pop("tool_choice", None)
-                body = json.dumps(req_body).encode()
                 has_tools = False
+
+            bridge = request.app.get("mcp_bridge")
+            if bridge and bridge.tool_schemas:
+                if "tools" not in req_body:
+                    req_body["tools"] = []
+                req_body["tools"].extend(bridge.tool_schemas)
+                has_tools = True
+
+            body = json.dumps(req_body).encode()
         except json.JSONDecodeError:
             pass
 
@@ -261,13 +545,15 @@ async def handle_request(request):
     async with resp:
         if is_streaming and is_chat:
             if has_tools:
-                return await _handle_stream_with_tools(request, resp, req_model)
+                return await _handle_stream_with_tools(
+                    request, resp, req_model, req_body
+                )
             return await _handle_stream_passthrough(request, resp)
 
         data = await resp.read()
 
         if is_chat and has_tools:
-            data = _process_non_streaming(data)
+            data = await _process_non_streaming(request, data, req_body, req_model)
 
         out = web.Response(body=data, status=resp.status)
         out.headers["Content-Type"] = resp.headers.get(
@@ -279,6 +565,7 @@ async def handle_request(request):
 # ---------------------------------------------------------------------------
 # Streaming: passthrough (no tools in request)
 # ---------------------------------------------------------------------------
+
 
 async def _handle_stream_passthrough(request, upstream):
     """Forward SSE bytes untouched."""
@@ -300,8 +587,9 @@ async def _handle_stream_passthrough(request, upstream):
 # Streaming: buffer-then-decide (tools present in request)
 # ---------------------------------------------------------------------------
 
-async def _handle_stream_with_tools(request, upstream, req_model):
-    """Buffer SSE content, detect tool calls, re-emit accordingly."""
+
+async def _handle_stream_with_tools(request, upstream, req_model, req_body=None):
+    """Buffer SSE content, detect tool calls, run MCP loop if needed."""
     buffered_raw = []
     accumulated_content = ""
     chat_id = ""
@@ -345,7 +633,23 @@ async def _handle_stream_with_tools(request, upstream, req_model):
         if tail:
             buffered_raw.append(tail)
 
-    tool_calls, cleaned = extract_tool_calls(accumulated_content) if accumulated_content else ([], "")
+    tool_calls, cleaned = (
+        extract_tool_calls(accumulated_content) if accumulated_content else ([], "")
+    )
+
+    # --- MCP interception ---
+    mcp_handled = False
+    bridge = request.app.get("mcp_bridge")
+    if tool_calls and bridge and bridge.has_mcp_calls(tool_calls):
+        messages = list(req_body.get("messages", [])) if req_body else []
+        tools = req_body.get("tools", []) if req_body else []
+        http_session = request.app["client"]
+        final_content, final_tool_calls = await _run_mcp_loop(
+            http_session, bridge, messages, tools, model, tool_calls, cleaned
+        )
+        tool_calls = final_tool_calls
+        cleaned = final_content
+        mcp_handled = True
 
     out = web.StreamResponse(
         status=200,
@@ -357,9 +661,16 @@ async def _handle_stream_with_tools(request, upstream, req_model):
     await out.prepare(request)
 
     if tool_calls:
-        log.info("Extracted %d tool call(s) from streamed content", len(tool_calls))
+        log.info(
+            "Extracted %d tool call(s)%s",
+            len(tool_calls),
+            " (MCP loop)" if mcp_handled else "",
+        )
         chat_id = chat_id or f"chatcmpl-proxy-{_call_counter}"
         await _emit_tool_calls(out, chat_id, model, tool_calls)
+    elif mcp_handled:
+        chat_id = chat_id or f"chatcmpl-proxy-{_call_counter}"
+        await _emit_text_sse(out, chat_id, model, cleaned)
     else:
         for line in buffered_raw:
             await out.write(f"{line}\n\n".encode())
@@ -369,10 +680,11 @@ async def _handle_stream_with_tools(request, upstream, req_model):
 
 
 # ---------------------------------------------------------------------------
-# Non-streaming tool call extraction
+# Non-streaming tool call extraction (with MCP support)
 # ---------------------------------------------------------------------------
 
-def _process_non_streaming(data):
+
+async def _process_non_streaming(request, data, req_body=None, req_model=""):
     try:
         resp_json = json.loads(data)
         for choice in resp_json.get("choices", []):
@@ -385,6 +697,27 @@ def _process_non_streaming(data):
                     msg["content"] = cleaned or None
                     choice["finish_reason"] = "tool_calls"
                     log.info("Extracted %d tool call(s) from content", len(tool_calls))
+
+        bridge = request.app.get("mcp_bridge")
+        if bridge:
+            msg = resp_json.get("choices", [{}])[0].get("message", {})
+            tc = msg.get("tool_calls", [])
+            if tc and bridge.has_mcp_calls(tc):
+                messages = list(req_body.get("messages", [])) if req_body else []
+                tools = req_body.get("tools", []) if req_body else []
+                http_session = request.app["client"]
+                content = msg.get("content", "") or ""
+                final_content, final_tc = await _run_mcp_loop(
+                    http_session, bridge, messages, tools, req_model, tc, content
+                )
+                msg["content"] = final_content or None
+                if final_tc:
+                    msg["tool_calls"] = final_tc
+                    resp_json["choices"][0]["finish_reason"] = "tool_calls"
+                else:
+                    msg.pop("tool_calls", None)
+                    resp_json["choices"][0]["finish_reason"] = "stop"
+
         return json.dumps(resp_json).encode()
     except (json.JSONDecodeError, KeyError):
         return data
@@ -394,11 +727,21 @@ def _process_non_streaming(data):
 # App lifecycle
 # ---------------------------------------------------------------------------
 
+
 async def _on_startup(app):
     app["client"] = ClientSession(timeout=OLLAMA_TIMEOUT)
+    bridge = MCPBridge()
+    try:
+        await bridge.start(MCP_CONFIG)
+    except Exception as e:
+        log.error("MCP bridge startup: %s", e)
+    app["mcp_bridge"] = bridge
 
 
 async def _on_cleanup(app):
+    bridge = app.get("mcp_bridge")
+    if bridge:
+        await bridge.stop()
     await app["client"].close()
 
 
