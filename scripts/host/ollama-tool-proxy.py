@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""SSE-aware proxy with MCP bridge for Ollama tool call translation.
+"""SSE-aware proxy with MCP bridge and harness gate enforcement.
 
-Qwen2.5-Coder on Ollama outputs tool calls as JSON in content text,
-ignoring <tool_call> XML tags. This proxy intercepts OpenAI-compatible
-responses, detects tool calls in streamed content, and re-emits them
-as structured tool_calls in SSE delta format.
+Intercepts OpenAI-compatible responses, detects tool calls in streamed
+content, re-emits them as structured tool_calls in SSE delta format.
+Connects as MCP client to priority servers, injects tool schemas, and
+executes mcp__* tool calls directly.
 
-Additionally connects as MCP client to priority servers (obsidian,
-tuoni, range-intel, outline), injects their tool schemas into requests,
-and executes mcp__* tool calls directly — bypassing T3's missing MCP
-bridge for the OpenCode failover provider.
+Harness gate layer (Phase 3): mode-aware tool deny enforcement, secret
+scanning on arguments, and JSONL audit trail. Mode set via HTTP endpoint
+or ~/.harness/active-mode file. Deny patterns from harness/modes/<mode>/tools.yaml.
 
 Listens on :8100, forwards to Ollama on :11434.
 
@@ -24,7 +23,10 @@ import re
 import sys
 from collections import Counter
 from contextlib import AsyncExitStack
-from datetime import timedelta
+import fnmatch
+import hashlib
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from aiohttp import ClientSession, ClientTimeout, web
@@ -49,6 +51,11 @@ MCP_CONFIG = os.environ.get(
     str(Path(__file__).resolve().parent.parent.parent / ".mcp.json"),
 )
 TOOL_FILTER_CONFIG = str(Path(__file__).resolve().parent / "mcp-bridge-tools.json")
+
+HARNESS_DIR = Path.home() / ".harness"
+AUDIT_DIR = HARNESS_DIR / "audit"
+HARNESS_MODES_DIR = Path(__file__).resolve().parent.parent.parent / "harness" / "modes"
+SECRET_PATTERNS_FILE = Path(__file__).resolve().parent / "secret-patterns.yaml"
 
 log = logging.getLogger("proxy")
 
@@ -491,6 +498,7 @@ async def _run_mcp_loop(
             assistant_msg["content"] = content
         messages.append(assistant_msg)
 
+        active_mode = _read_active_mode()
         for tc in mcp_calls:
             fn = tc.get("function", {})
             args_raw = fn.get("arguments", "{}")
@@ -500,7 +508,16 @@ async def _run_mcp_loop(
                 args = {}
             if not isinstance(args, dict):
                 args = {}
-            result_text = await bridge.call_tool(fn["name"], args)
+            allowed, err = await enforce_tool_policy(fn["name"], args, active_mode)
+            if not allowed:
+                result_text = f"Error: {err}"
+                log.warning("DENY %s: %s", fn["name"], err)
+            else:
+                t0 = time.monotonic()
+                result_text = await bridge.call_tool(fn["name"], args)
+                latency = int((time.monotonic() - t0) * 1000)
+                _audit_log(active_mode, fn["name"], "allow",
+                           latency_ms=latency, args_hash=_args_hash(args))
             collected_results.append(f"[{fn['name']}]: {result_text[:500]}")
             messages.append(
                 {
@@ -559,6 +576,149 @@ def _detect_loop(messages, threshold=3):
         if counts.most_common(1)[0][1] >= threshold:
             return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# Harness gate: mode state, tool deny, secret scanning, audit
+# ---------------------------------------------------------------------------
+
+
+def _read_active_mode():
+    try:
+        return (HARNESS_DIR / "active-mode").read_text().strip() or "base"
+    except (FileNotFoundError, PermissionError):
+        return "base"
+
+
+def _write_active_mode(mode):
+    HARNESS_DIR.mkdir(parents=True, exist_ok=True)
+    (HARNESS_DIR / "active-mode").write_text(mode + "\n")
+
+
+def _parse_tools_deny(path):
+    """Parse deny patterns from tools.yaml without PyYAML."""
+    patterns = []
+    in_deny = False
+    try:
+        with open(path) as f:
+            for line in f:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                if stripped.startswith("deny:"):
+                    in_deny = stripped != "deny: []"
+                    continue
+                if in_deny and stripped.startswith("- "):
+                    val = stripped[2:].strip().strip('"').strip("'")
+                    if val:
+                        patterns.append(val)
+                elif not stripped.startswith("- "):
+                    in_deny = False
+    except FileNotFoundError:
+        pass
+    return patterns
+
+
+def _load_deny_patterns(mode):
+    return _parse_tools_deny(HARNESS_MODES_DIR / mode / "tools.yaml")
+
+
+_secret_re_cache = None
+
+
+def _load_secret_patterns():
+    patterns = []
+    current_name = None
+    try:
+        with open(SECRET_PATTERNS_FILE) as f:
+            for line in f:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#"):
+                    continue
+                if stripped.startswith("- name:"):
+                    current_name = stripped.split(":", 1)[1].strip().strip('"').strip("'")
+                elif stripped.startswith("name:"):
+                    current_name = stripped.split(":", 1)[1].strip().strip('"').strip("'")
+                elif stripped.startswith("pattern:"):
+                    pat = stripped.split(":", 1)[1].strip().strip('"').strip("'")
+                    if pat:
+                        try:
+                            patterns.append((current_name or "unnamed", re.compile(pat)))
+                        except re.error as e:
+                            log.warning("Bad secret pattern %s: %s", current_name, e)
+                    current_name = None
+    except FileNotFoundError:
+        log.info("No secret patterns at %s", SECRET_PATTERNS_FILE)
+    return patterns
+
+
+def _scan_secrets(text):
+    global _secret_re_cache
+    if _secret_re_cache is None:
+        _secret_re_cache = _load_secret_patterns()
+    for name, regex in _secret_re_cache:
+        if regex.search(text):
+            return name
+    return None
+
+
+def _args_hash(arguments):
+    text = json.dumps(arguments, sort_keys=True) if isinstance(arguments, dict) else str(arguments)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def _audit_log(mode, tool, action, latency_ms=None, reason=None, args_hash=None):
+    try:
+        AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        entry = {"ts": datetime.now(timezone.utc).isoformat(), "mode": mode,
+                 "tool": tool, "action": action}
+        if latency_ms is not None:
+            entry["latency_ms"] = latency_ms
+        if reason:
+            entry["reason"] = reason
+        if args_hash:
+            entry["args_hash"] = args_hash
+        with open(AUDIT_DIR / f"tool-calls-{today}.jsonl", "a") as f:
+            f.write(json.dumps(entry) + "\n")
+    except OSError as e:
+        log.warning("Audit log write failed: %s", e)
+
+
+async def enforce_tool_policy(tool_name, arguments, mode):
+    """Check deny list and scan secrets. Returns (allowed, error_msg)."""
+    args_h = _args_hash(arguments)
+    for pattern in _load_deny_patterns(mode):
+        if fnmatch.fnmatch(tool_name, pattern):
+            _audit_log(mode, tool_name, "deny", reason=f"pattern: {pattern}",
+                       args_hash=args_h)
+            return False, f"Tool '{tool_name}' denied by mode '{mode}' (pattern: {pattern})"
+    args_str = json.dumps(arguments, sort_keys=True) if isinstance(arguments, dict) else str(arguments)
+    hit = _scan_secrets(args_str)
+    if hit:
+        _audit_log(mode, tool_name, "secret_blocked", reason=f"secret: {hit}",
+                   args_hash=args_h)
+        return False, "Tool call blocked: potential secret detected in arguments"
+    return True, None
+
+
+async def handle_mode_get(request):
+    return web.json_response({"mode": _read_active_mode()})
+
+
+async def handle_mode_set(request):
+    try:
+        body = await request.json()
+        mode = body.get("mode", "").strip()
+    except (json.JSONDecodeError, ValueError):
+        return web.json_response({"error": "JSON body with 'mode' key required"}, status=400)
+    if not mode:
+        return web.json_response({"error": "mode must not be empty"}, status=400)
+    if not (HARNESS_MODES_DIR / mode).is_dir():
+        return web.json_response({"error": f"unknown mode: {mode}"}, status=400)
+    _write_active_mode(mode)
+    log.info("Mode set: %s", mode)
+    return web.json_response({"mode": mode, "status": "ok"})
 
 
 # ---------------------------------------------------------------------------
@@ -856,6 +1016,9 @@ async def _process_non_streaming(request, data, req_body=None, req_model=""):
 
 
 async def _on_startup(app):
+    HARNESS_DIR.mkdir(parents=True, exist_ok=True)
+    AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+    log.info("Harness gate: mode=%s, modes_dir=%s", _read_active_mode(), HARNESS_MODES_DIR)
     app["client"] = ClientSession(timeout=OLLAMA_TIMEOUT)
     bridge = MCPBridge()
     try:
@@ -884,6 +1047,8 @@ def main():
     app = web.Application()
     app.on_startup.append(_on_startup)
     app.on_cleanup.append(_on_cleanup)
+    app.router.add_get("/harness/mode", handle_mode_get)
+    app.router.add_post("/harness/mode", handle_mode_set)
     app.router.add_route("*", "/{path_info:.*}", handle_request)
 
     log.info("SSE tool-call proxy on 127.0.0.1:%d -> %s", port, OLLAMA_URL)

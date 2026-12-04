@@ -1,0 +1,7 @@
+# MCP server profiles — placeholder for Phase 3.
+# Maps profile names to server sets. Modes reference profiles in their meta.yaml.
+# Full profile-driven reconnection is Story 7 (integration).
+profiles:
+  core: [obsidian-mcp]
+  offensive: [tuoni-mcp, obsidian-mcp, range-intel, outline-readonly]
+  full: all
