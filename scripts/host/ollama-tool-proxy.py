@@ -54,7 +54,7 @@ log = logging.getLogger("proxy")
 
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL)
 _TAG_RE = re.compile(
-    r"<(?:tool_call|tools|function-calls)>\s*(.*?)\s*</(?:tool_call|tools|function-calls)>",
+    r"<(?:tool_call|tools|function-calls|call)>\s*(.*?)\s*</(?:tool_call|tools|function-calls|call)>",
     re.DOTALL,
 )
 _call_counter = 0
@@ -242,6 +242,46 @@ async def _emit_text_sse(response, chat_id, model, content):
         _sse_encode(_build_chunk(chat_id, model, {}, finish_reason="stop"))
     )
     await response.write(b"data: [DONE]\n\n")
+
+
+# ---------------------------------------------------------------------------
+# Non-streaming to SSE conversion (MCP force-sync path)
+# ---------------------------------------------------------------------------
+
+
+async def _convert_to_sse(request, data, req_model):
+    """Convert non-streaming response to SSE for clients that sent stream:true."""
+    out = web.StreamResponse(
+        status=200,
+        headers={
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+        },
+    )
+    await out.prepare(request)
+
+    try:
+        resp_json = json.loads(data)
+    except (json.JSONDecodeError, TypeError):
+        await out.write(_sse_encode({"error": "proxy decode error"}))
+        await out.write(b"data: [DONE]\n\n")
+        await out.write_eof()
+        return out
+
+    chat_id = resp_json.get("id", f"chatcmpl-proxy-{_call_counter}")
+    model = resp_json.get("model", req_model)
+    msg = resp_json.get("choices", [{}])[0].get("message", {})
+    content = msg.get("content", "") or ""
+    tool_calls = msg.get("tool_calls", [])
+
+    if tool_calls:
+        await _emit_tool_calls(out, chat_id, model, tool_calls)
+    else:
+        await _emit_text_sse(out, chat_id, model, content)
+
+    log.info("Force-sync SSE: %d chars, %d tool_calls", len(content), len(tool_calls))
+    await out.write_eof()
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -523,6 +563,7 @@ async def handle_request(request):
     is_chat = "/v1/chat/completions" in path and method == "POST"
     is_streaming = False
     has_tools = False
+    mcp_injected = False
     req_model = ""
     req_body = None
 
@@ -546,15 +587,19 @@ async def handle_request(request):
                     req_body["tools"] = []
                 req_body["tools"].extend(bridge.tool_schemas)
                 has_tools = True
+                mcp_injected = True
+                if is_streaming:
+                    req_body["stream"] = False
 
             body = json.dumps(req_body).encode()
             log.info(
-                "REQ model=%s stream=%s client_tools=%d mcp_tools=%d total=%d",
+                "REQ model=%s stream=%s client_tools=%d mcp_tools=%d total=%d%s",
                 req_model,
                 is_streaming,
                 client_tools,
                 len(bridge.tool_schemas) if bridge and bridge.tool_schemas else 0,
                 len(req_body.get("tools", [])),
+                " (forced non-stream)" if mcp_injected and is_streaming else "",
             )
         except json.JSONDecodeError:
             pass
@@ -569,7 +614,7 @@ async def handle_request(request):
         return web.json_response({"error": f"Ollama unreachable: {exc}"}, status=502)
 
     async with resp:
-        if is_streaming and is_chat:
+        if is_streaming and is_chat and not mcp_injected:
             if has_tools:
                 return await _handle_stream_with_tools(
                     request, resp, req_model, req_body
@@ -580,6 +625,9 @@ async def handle_request(request):
 
         if is_chat and has_tools:
             data = await _process_non_streaming(request, data, req_body, req_model)
+
+        if is_streaming and mcp_injected:
+            return await _convert_to_sse(request, data, req_model)
 
         out = web.Response(body=data, status=resp.status)
         out.headers["Content-Type"] = resp.headers.get(
