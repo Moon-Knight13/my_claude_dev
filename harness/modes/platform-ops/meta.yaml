@@ -1,0 +1,4 @@
+name: platform-ops
+description: "Framework self-maintenance. Full MCP access for diagnostics and spoke health."
+selectable: true
+mcp_profile: full
