@@ -47,13 +47,6 @@ Static overrides in `.mcp.json`: `TUONI_VERIFY_TLS=false`,
 | `GHIDRA_INSTALL_DIR`   | `/home/node/.local/share/ghidra/ghidra_12.1.4_PUBLIC`    | rea-mcp          |
 | `JAVA_HOME`            | `/home/node/.local/share/ghidra/jdk-21.0.7+6`           | rea-mcp          |
 
-### Local Model → local-ollama
-
-| You set in `.env`        | load-env.sh derives | MCP server reads |
-|--------------------------|---------------------|------------------|
-| `LOCAL_MODEL_ENDPOINT`   | `OLLAMA_HOST`       | local-ollama     |
-| `LOCAL_MODEL_MODEL`      | `OLLAMA_MODEL`      | local-ollama     |
-
 ### BloodHound → bloodhound-mcp
 
 | You set in `.env`      | load-env.sh derives | MCP server reads   |

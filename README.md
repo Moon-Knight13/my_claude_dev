@@ -108,7 +108,6 @@ tooling. In-repo servers live under `mcp-servers/`; others are external packages
 | `cve-mcp` | CVE vulnerability database |
 | `nuclei-mcp` | Nuclei vulnerability scanner |
 | `hashcat-mcp` | Hashcat password analysis |
-| `local-ollama` | Local model inference |
 | `runpod` | Cloud GPU infrastructure management |
 
 Secret scoping in `config/mcp-secrets.yaml` — each MCP receives only its declared
