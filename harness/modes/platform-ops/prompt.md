@@ -1,4 +1,3 @@
-
 ## Active Mode: platform-ops
 
 Framework self-maintenance, MCP server development, CI management, board work.

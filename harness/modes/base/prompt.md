@@ -72,13 +72,10 @@ for clarity in base context:
 
 ### Tool Policy
 
-Base mode loads only essential MCP servers: obsidian-mcp (notes),
-outline-readonly (wiki), and range-intel (read-only range queries).
-Domain-specific servers (tuoni-mcp, hacktricks-mcp, nuclei-mcp, etc.)
-load only when the relevant mode is active via `start-mode.sh`.
-
-Run `setup-mcp-servers.sh all` to temporarily load all servers into
-`.mcp.json` if cross-domain access is needed without a mode switch.
+Base mode has full MCP access for orchestration, health checks, and
+dispatch routing. Only `local-ollama` is denied. Domain-specific work
+still belongs in domain modes — base uses full access for diagnostics
+and spoke readiness verification, not for executing domain operations.
 
 ### Spoke Architecture
 
