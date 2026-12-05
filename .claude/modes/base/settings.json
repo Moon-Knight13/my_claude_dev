@@ -1,5 +1,6 @@
 {
   "_comment": "Base settings — always active regardless of mode. Hooks and guards live here. MCP servers are managed by setup-mcp-servers.sh via .mcp.json, not here.",
+  "_description": "Hub orchestrator — full MCP access for health checks, dispatch routing, and cross-domain diagnostics. Domain work routes to domain modes.",
   "_statusline_note": "The caveman statusline badge is auto-configured by scripts/install-caveman.sh at container start into user-level settings (~/.claude/settings.json), because the plugin script lives at a hash-versioned cache path. Do not hardcode a statusLine here.",
   "hooks": {
     "UserPromptSubmit": [
