@@ -1,3 +1,3 @@
 name: offensive-base
-description: "Shared offensive rules — not selectable directly. Inherited by red-team, red-dev, purple."
+description: "Shared offensive rules — not selectable directly. Inherited by red-team, red-dev, purple, pentest, ctf, bounty."
 selectable: false

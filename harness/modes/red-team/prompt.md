@@ -33,8 +33,10 @@ Allowed skills in red-team mode:
 - recon, initial-access, persist-swarm, lateral-move, cred-harvest
 - discovery, engagement-state, flag-hunt, lolbins
 - technique-scoring, note-search, pre-engagement-cache, providentia-tracker
-- opsec-cred-spray, opsec-exploit-hygiene, reverse-engineering
+- opsec-cred-spray, opsec-exploit-hygiene
+- web-app-recon, web-app-exploit
 
 Blocked skills:
 - bmad, bmad-to-board — not applicable to offensive operations
 - range-build, ctp-deploy — use green-dev mode for infrastructure
+- reverse-engineering — RE work → use red-dev mode
