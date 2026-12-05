@@ -2,5 +2,4 @@
 # range-intel allowed for test target lookup. Outline-readonly allowed for research.
 # No local-ollama.
 deny:
-  - "mcp__outline-write__*"
   - "mcp__local-ollama__*"

@@ -1,0 +1,5 @@
+# base mode — hub orchestrator with full diagnostic access.
+# Base needs visibility into all spokes for health checks and dispatch routing.
+# Same philosophy as platform-ops: full access, deny only local-ollama.
+deny:
+  - "mcp__local-ollama__*"
