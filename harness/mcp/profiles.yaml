@@ -1,26 +1,22 @@
-# MCP server profiles — maps profile names to server sets.
-# Modes reference profiles in their meta.yaml.
-# Full profile-driven reconnection is Story 7 (integration).
+# MCP server profiles — one per mode, exact server set.
+# Modes reference their own profile in meta.yaml.
 profiles:
-  core:
+  base: all
+  platform-ops: all
+  dev:
     - obsidian-mcp
     - outline-readonly
-
-  range:
+  3d-print:
+    - obsidian-mcp
+    - outline-readonly
+  homelab:
+    - obsidian-mcp
+    - outline-readonly
+  green-dev:
     - obsidian-mcp
     - outline-readonly
     - range-intel
-
-  research:
-    - obsidian-mcp
-    - outline-readonly
-    - cve-mcp
-    - hacktricks-mcp
-    - mitre-mcp
-    - lolbins-mcp
-    - nuclei-mcp
-
-  offensive:
+  offensive-base:
     - obsidian-mcp
     - outline-readonly
     - range-intel
@@ -32,8 +28,19 @@ profiles:
     - mitre-mcp
     - lolbins-mcp
     - nuclei-mcp
-
-  offensive-dev:
+  red-team:
+    - obsidian-mcp
+    - outline-readonly
+    - range-intel
+    - tuoni-mcp
+    - bloodhound-mcp
+    - hashcat-mcp
+    - cve-mcp
+    - hacktricks-mcp
+    - mitre-mcp
+    - lolbins-mcp
+    - nuclei-mcp
+  red-dev:
     - obsidian-mcp
     - outline-readonly
     - range-intel
@@ -46,5 +53,44 @@ profiles:
     - lolbins-mcp
     - nuclei-mcp
     - rea-mcp
-
-  full: all
+  purple:
+    - obsidian-mcp
+    - outline-readonly
+    - range-intel
+    - tuoni-mcp
+    - bloodhound-mcp
+    - hashcat-mcp
+    - cve-mcp
+    - hacktricks-mcp
+    - mitre-mcp
+    - lolbins-mcp
+    - nuclei-mcp
+  pentest:
+    - obsidian-mcp
+    - outline-readonly
+    - range-intel
+    - tuoni-mcp
+    - bloodhound-mcp
+    - hashcat-mcp
+    - cve-mcp
+    - hacktricks-mcp
+    - mitre-mcp
+    - lolbins-mcp
+    - nuclei-mcp
+  ctf:
+    - obsidian-mcp
+    - outline-readonly
+    - cve-mcp
+    - hacktricks-mcp
+    - mitre-mcp
+    - lolbins-mcp
+    - nuclei-mcp
+    - hashcat-mcp
+  bounty:
+    - obsidian-mcp
+    - outline-readonly
+    - cve-mcp
+    - hacktricks-mcp
+    - mitre-mcp
+    - lolbins-mcp
+    - nuclei-mcp

@@ -1,4 +1,4 @@
 name: platform-ops
 description: "Framework self-maintenance, MCP dev, CI, board work. Full diagnostic access."
 selectable: true
-mcp_profile: full
+mcp_profile: platform-ops

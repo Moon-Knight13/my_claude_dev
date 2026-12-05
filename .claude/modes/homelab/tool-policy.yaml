@@ -16,3 +16,4 @@ deny:
   - "mcp__outline-write__*"
   - "mcp__bloodhound-mcp__*"
   - "mcp__hashcat-mcp__*"
+  - "mcp__local-ollama__*"
