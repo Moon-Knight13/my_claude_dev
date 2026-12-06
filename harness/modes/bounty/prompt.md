@@ -39,13 +39,6 @@ No C2, no lateral movement, no persistent implants.
 - **POLICY-006:** No denial-of-service. Rate-limit all automated requests.
 - **POLICY-007:** Respect program exclusions (e.g., *.internal.example.com).
 
-### Vulnerability Focus
-Priority targets by typical bounty value:
-1. **Critical** — RCE, auth bypass, SSRF to internal, SQL injection with data access
-2. **High** — stored XSS, IDOR with PII, privilege escalation, payment bypass
-3. **Medium** — CSRF on state-changing actions, information disclosure, open redirect chains
-4. **Low** — reflected XSS, missing headers, verbose errors
-
 ### Report Writing
 - Clear title: vulnerability type + affected endpoint
 - Impact: what an attacker gains, business impact
