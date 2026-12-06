@@ -11,6 +11,7 @@
 routes:
   "github.com/moon-knight13/my_claude_dev": "platform-ops"
   "github.com/moon-knight13/tuoni-plugins": "red-dev"
+  "github.com/moon-knight13/homelab_planning": "homelab"
   "github.com/moon-knight13/homelab_infra": "homelab"
   "github.com/moon-knight13/foundryvtt-docker": "dev"
   "github.com/moon-knight13/medicat-usb": "homelab"
