@@ -25,7 +25,7 @@ No engagement active. No OPSEC rules apply.
 
 ### Available tools
 - All standard development tools (git, npm, docker, bash)
-- rea-mcp (binary analysis for dependency/library/protocol understanding)
+- rea-mcp, ghidra-mcp (binary analysis for dependency/library/protocol understanding)
 
 ### Skill Filter for dev mode
 Preferred skills: bmad-*, superpowers:*.

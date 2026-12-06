@@ -1,4 +1,3 @@
 # red-team mode — offensive ops + research + engagement docs.
-# Full access to offensive and reference MCPs.
-deny:
-  - "mcp__rea-mcp__*"
+# Full access to offensive, reference, and RE MCPs.
+deny: []
