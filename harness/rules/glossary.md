@@ -8,12 +8,18 @@ use those synonyms — they create ambiguity.
 
 | Term | Definition | Avoid | See also |
 |------|-----------|-------|----------|
-| hub | The primary devcontainer that serves as the operating environment for Claude Code sessions. Wires up MCP servers, SSH proxy chains, safety gates, and mode-specific configuration. | "controller", "master node", "orchestrator box" | spoke |
+| hub | The primary machine running Claude Code sessions. Hosts the HQ repo (my_claude_dev) and serves as the fleet's operating environment. Wires up MCP servers, SSH proxy chains to spokes, safety gates, and mode-specific configuration. | "controller", "master node", "orchestrator box" | spoke, HQ, fleet |
 | spoke | A remote system the hub connects to via SSH proxy chain or MCP. Each spoke provides a specific capability (weapons, deployment, research). | "satellite", "node", "remote" | hub, Kali spoke, deploy box |
 | Kali spoke | The weapons spoke running Tuoni C2. Primary channel for offensive operations. SSH is fallback. | "attack box", "weapons box" | spoke, C2 |
 | deploy box | The spoke hosting the catapult container and ctp-bridge gate. Used for range infrastructure deployment. | "build server" | spoke, ctp-bridge, catapult |
 | truth hierarchy | Conflict resolution order for data sources: Providentia > deploy box > Kali state (authoritative); GitLab > Outline wiki > Obsidian vault (reference). | "priority chain" | Providentia |
 | proxy chain | The SSH path from container to host to spoke. All spoke access routes through this chain. | "tunnel" | spoke |
+| fleet | The collection of GitHub repositories governed by the my_claude_dev harness. Each repo maps to a default mode via the fleet index. Includes: my_claude_dev, tuoni-plugins, homelab_infra, gamefinder, 3d_prints, claude_template_repo, foundryvtt-docker, medicat-usb. | "repos", "projects" | HQ, fleet index |
+| HQ | my_claude_dev — the fleet headquarters repo. Contains the harness (modes, skills, hooks, compiler), CLAUDE.md contract, and fleet index. All other fleet repos inherit governance from HQ. | "main repo", "parent repo" | fleet, harness |
+| fleet index | `project-routes.yaml` — the routing map from fleet repos to their default modes. Read by base mode at dispatch time to determine which mode a thread should run in. | "project map" | fleet, dispatch |
+| GitHub | The code hosting platform for the fleet's own repositories. All fleet repos live on GitHub (github.com/Moon-Knight13/*). | | GitLab |
+| GitLab | The code hosting platform on the range Deploybox spoke. Hosts range VM READMEs, deploy notes, and catapult playbooks. Accessed via ctp-bridge in green-dev mode. Not where fleet code lives. | "code repos" (that's GitHub) | GitHub, deploy box, catapult |
+| harness | The configuration framework in HQ that compiles modes, tool policies, and system prompts for any AI provider. Source of truth at `harness/`, compiled output at `.claude/modes/`. | "config", "framework" | HQ, compiler |
 
 ## Modes and Routing
 
