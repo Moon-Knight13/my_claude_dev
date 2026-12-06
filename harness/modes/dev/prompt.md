@@ -24,7 +24,6 @@ No engagement active. No OPSEC rules apply.
 - Bug bounty hunting (use bounty)
 
 ### Available tools
-- local-ollama (code assistance)
 - All standard development tools (git, npm, docker, bash)
 
 ### Skill Filter for dev mode
@@ -33,5 +32,4 @@ Do NOT invoke offensive or engagement skills unless operator explicitly requests
 
 ### Readiness check
 
-Verify model failover chain: local-ollama reachable (tertiary fallback).
 No spoke or MCP infrastructure required for general dev work.

@@ -18,4 +18,3 @@ deny:
   - "mcp__ghidra-mcp__*"
   - "mcp__bloodhound-mcp__*"
   - "mcp__hashcat-mcp__*"
-  - "mcp__local-ollama__*"
