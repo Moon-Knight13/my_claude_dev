@@ -81,6 +81,10 @@ def compile_claude_mode(repo_root, mode_name, mode_config):
             meta, mode_config
         )
 
+    shared_rules = os.path.join(harness_dir, "shared-rules.md")
+    if os.path.exists(shared_rules):
+        outputs[os.path.join(output_prefix, "shared-rules.md")] = read_file(shared_rules)
+
     return outputs, expects_absent
 
 
@@ -193,6 +197,17 @@ def cmd_validate(args, repo_root):
             passed += 1
         else:
             failed += 1
+
+    if args.mode == "all":
+        claude_modes_dir = os.path.join(repo_root, ".claude", "modes")
+        harness_modes_dir = os.path.join(repo_root, "harness", "modes")
+        known_modes = set(index["modes"].keys())
+        if os.path.isdir(claude_modes_dir):
+            for entry in sorted(os.listdir(claude_modes_dir)):
+                if os.path.isdir(os.path.join(claude_modes_dir, entry)) and entry not in known_modes:
+                    print(f"  ORPHAN: .claude/modes/{entry}/ has no harness/modes/ source",
+                          file=sys.stderr)
+                    failed += 1
 
     total = passed + failed
     if total > 1:

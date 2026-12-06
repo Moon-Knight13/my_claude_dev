@@ -4,7 +4,7 @@
 Bug bounty hunting. Program policy scoped, web-focused.
 No C2, no lateral movement, no persistent implants.
 
-<!-- Imports offensive-base/shared-rules.md — most rules replaced by program policy model. -->
+<!-- Inherits offensive-base rules via _offensive_base flag -->
 
 ### What this mode is for
 - HackerOne, Bugcrowd, Intigriti programs
