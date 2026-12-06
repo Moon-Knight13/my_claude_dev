@@ -35,6 +35,13 @@ repos:
         # works on Python 3.12+ hosts (CI uses the semgrep Docker image, unaffected).
         additional_dependencies: ["setuptools<81"]
 
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.2
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+      - id: ruff-format
+
   - repo: local
     hooks:
       # Fail fast if CODEOWNERS is reset to the template placeholder in a derived
