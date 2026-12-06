@@ -478,6 +478,7 @@ async def _run_mcp_loop(
 ):
     """Execute MCP calls in internal loop until text or max turns."""
     collected_results = []
+    pending_client_calls = []
     for turn in range(MCP_MAX_TURNS):
         mcp_calls = [
             tc
@@ -490,10 +491,13 @@ async def _run_mcp_loop(
             if not bridge.is_mcp_call(tc.get("function", {}).get("name", ""))
         ]
 
-        if not mcp_calls and not non_mcp_calls:
-            return content, []
+        if non_mcp_calls:
+            pending_client_calls = non_mcp_calls
 
-        assistant_msg = {"role": "assistant", "tool_calls": tool_calls}
+        if not mcp_calls:
+            return content, pending_client_calls
+
+        assistant_msg = {"role": "assistant", "tool_calls": mcp_calls}
         if content:
             assistant_msg["content"] = content
         messages.append(assistant_msg)
@@ -527,15 +531,6 @@ async def _run_mcp_loop(
                 }
             )
 
-        for tc in non_mcp_calls:
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tc.get("id", _next_call_id()),
-                    "content": "Tool not available. Summarize findings in text.",
-                }
-            )
-
         log.info("MCP turn %d: %d call(s)", turn + 1, len(mcp_calls))
 
         if turn == MCP_MAX_TURNS - 2:
@@ -547,13 +542,13 @@ async def _run_mcp_loop(
         tool_calls = msg.get("tool_calls", [])
 
         if not tool_calls:
-            return content, []
+            return content, pending_client_calls
 
     log.warning("MCP loop max turns (%d)", MCP_MAX_TURNS)
     summary = content or ""
     if collected_results:
         summary += "\n\nMCP results collected:\n" + "\n".join(collected_results)
-    return summary or "MCP loop exhausted with no text output.", []
+    return summary or "MCP loop exhausted with no text output.", pending_client_calls
 
 
 # ---------------------------------------------------------------------------
@@ -756,7 +751,8 @@ async def handle_request(request):
             client_tools = len(req_body.get("tools", []))
             bridge = request.app.get("mcp_bridge")
             if bridge and bridge.tool_schemas:
-                req_body["tools"] = list(bridge.tool_schemas)
+                existing = req_body.get("tools", [])
+                req_body["tools"] = existing + list(bridge.tool_schemas)
                 has_tools = True
                 mcp_injected = True
                 if is_streaming:
@@ -820,6 +816,14 @@ async def handle_request(request):
                 tool_calls = []
 
             if tool_calls:
+                if content:
+                    step = 120
+                    for pos in range(0, len(content), step):
+                        piece = content[pos : pos + step]
+                        if piece:
+                            await out.write(
+                                _sse_encode(_build_chunk(chat_id, req_model, {"content": piece}))
+                            )
                 await _emit_tool_calls(out, chat_id, req_model, tool_calls)
             else:
                 step = 120
@@ -927,7 +931,7 @@ async def _handle_stream_with_tools(request, upstream, req_model, req_body=None)
     # --- MCP interception ---
     mcp_handled = False
     bridge = request.app.get("mcp_bridge")
-    if tool_calls and bridge:
+    if tool_calls and bridge and bridge.has_mcp_calls(tool_calls):
         messages = list(req_body.get("messages", [])) if req_body else []
         tools = req_body.get("tools", []) if req_body else []
         http_session = request.app["client"]
@@ -989,7 +993,7 @@ async def _process_non_streaming(request, data, req_body=None, req_model=""):
         if bridge:
             msg = resp_json.get("choices", [{}])[0].get("message", {})
             tc = msg.get("tool_calls", [])
-            if tc:
+            if tc and bridge.has_mcp_calls(tc):
                 messages = list(req_body.get("messages", [])) if req_body else []
                 tools = req_body.get("tools", []) if req_body else []
                 http_session = request.app["client"]
