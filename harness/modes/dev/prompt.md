@@ -16,7 +16,7 @@ No engagement active. No OPSEC rules apply.
 
 ### What this mode is NOT for
 - Any offensive operation (use red-team)
-- Exploit development or RE (use red-dev)
+- Exploit development or heavy RE (use red-dev)
 - Range infrastructure deployment (use green-dev)
 - Framework/harness development (use platform-ops)
 - CTF challenges (use ctf)
@@ -25,6 +25,7 @@ No engagement active. No OPSEC rules apply.
 
 ### Available tools
 - All standard development tools (git, npm, docker, bash)
+- rea-mcp (binary analysis for dependency/library/protocol understanding)
 
 ### Skill Filter for dev mode
 Preferred skills: bmad-*, superpowers:*.
