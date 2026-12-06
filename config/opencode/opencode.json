@@ -8,8 +8,8 @@
       },
       "models": {
         "local/failover-coder": {
-          "modelID": "criscar22/Qwen2.5-Coder-14B-Instruct-abliterated",
-          "name": "Qwen2.5 Coder 14B Abliterated (Local vLLM)",
+          "modelID": "failover-coder",
+          "name": "Qwen2.5 Coder 14B Abliterated (Local Ollama)",
           "contextWindow": 16384,
           "maxTokens": 4096,
           "attachment": false
