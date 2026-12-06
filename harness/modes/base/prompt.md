@@ -73,7 +73,7 @@ for clarity in base context:
 ### Tool Policy
 
 Base mode has full MCP access for orchestration, health checks, and
-dispatch routing. Only `local-ollama` is denied. Domain-specific work
+dispatch routing. No tools denied. Domain-specific work
 still belongs in domain modes — base uses full access for diagnostics
 and spoke readiness verification, not for executing domain operations.
 
@@ -81,11 +81,11 @@ and spoke readiness verification, not for executing domain operations.
 
 ```
 Hub (this machine)
-├── Deploybox (SSH) → catapult, ctp-bridge, GitLab
+├── GitHub (HTTPS) → code repos (my_claude_dev, gamefinder, etc.)
+├── Deploybox (SSH) → catapult, ctp-bridge, range GitLab
 ├── Kali (SSH) → tuoni C2, offensive tooling
 ├── Providentia (HTTPS) → range ground truth
-├── Wiki (HTTPS) → outline documentation
-└── GitLab (HTTPS) → code repos, READMEs
+└── Wiki (HTTPS) → outline documentation
 ```
 
 MCPs bridge these spokes into the session. Run `/spoke-health` to check
