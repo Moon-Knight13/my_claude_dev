@@ -1,4 +1,4 @@
 name: 3d-print
 description: "AI-assisted 3D model generation and print preparation. No offensive tools, no range connectivity required."
 selectable: true
-mcp_profile: core
+mcp_profile: 3d-print

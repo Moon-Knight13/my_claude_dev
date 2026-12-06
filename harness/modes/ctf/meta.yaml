@@ -2,4 +2,4 @@ name: ctf
 description: "CTF platform challenges. No OPSEC constraints, flag-oriented."
 selectable: true
 inherits: offensive-base
-mcp_profile: offensive
+mcp_profile: ctf
