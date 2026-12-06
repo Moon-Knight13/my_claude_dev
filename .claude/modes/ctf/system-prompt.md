@@ -4,7 +4,7 @@
 CTF platform challenges (HackTheBox, TryHackMe, Proving Grounds) and range-based CTFs.
 No OPSEC constraints. No engagement YAML required. Flag-oriented.
 
-<!-- Imports offensive-base/shared-rules.md — overrides below relax defaults for CTF speed. -->
+<!-- Inherits offensive-base rules via _offensive_base flag -->
 
 ### What this mode is for
 - HackTheBox, TryHackMe, Proving Grounds machines

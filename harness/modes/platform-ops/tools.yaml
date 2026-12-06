@@ -1,5 +1,3 @@
 # platform-ops mode — framework self-maintenance + harness work.
 # Full access to all MCPs — this mode works on the harness itself.
-# Only deny local-ollama (not used in ops).
-deny:
-  - "mcp__local-ollama__*"
+deny: []

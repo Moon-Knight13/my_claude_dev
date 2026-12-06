@@ -1,0 +1,63 @@
+# Project-to-mode routing map.
+#
+# When the master agent (base mode) dispatches work to a T3 project,
+# this map determines the default mode for that project's threads.
+# The master agent reads this at routing time and either:
+#   1. Switches mode before acting (if staying in-session)
+#   2. Includes mode context in the delegate brief
+#
+# Format: repo canonical key (lowercase) -> mode name
+
+routes:
+  # HQ
+  "github.com/moon-knight13/my_claude_dev": "platform-ops"
+  "github.com/moon-knight13/claude_template_repo": "platform-ops"
+  "github.com/moon-knight13/continue-agent-config": "platform-ops"
+
+  # Offensive
+  "github.com/moon-knight13/tuoni-plugins": "red-dev"
+  "github.com/moon-knight13/weaponised_ansible": "red-dev"
+
+  # Homelab + self-hosted
+  "github.com/moon-knight13/homelab_infra": "homelab"
+  "github.com/moon-knight13/homelab_planning": "homelab"
+  "github.com/moon-knight13/foundryvtt-docker": "homelab"
+  "github.com/moon-knight13/foundryvtt-docker-upstream": "homelab"
+  "github.com/moon-knight13/foundry-gm-claude-plugin": "dev"
+  "github.com/moon-knight13/nosense_ip_updater": "homelab"
+  "github.com/moon-knight13/vmhbpi": "homelab"
+  "github.com/moon-knight13/medicat-usb": "homelab"
+
+  # Software dev
+  "github.com/moon-knight13/gamefinder": "dev"
+  "github.com/moon-knight13/dnd": "dev"
+  "github.com/moon-knight13/dndcharactercreator": "dev"
+  "github.com/moon-knight13/my_ai_package": "dev"
+  "github.com/moon-knight13/project_dungeon": "dev"
+  "github.com/moon-knight13/my_cv": "dev"
+  "github.com/moon-knight13/my_cv_pub": "dev"
+  "github.com/moon-knight13/obsidian": "platform-ops"
+
+  # 3D printing
+  "github.com/moon-knight13/3d-prints": "3d-print"
+
+  # Coursework / inactive (route to dev as safe default)
+  "github.com/moon-knight13/azure-dev-harness": "dev"
+  "github.com/moon-knight13/ci-cd-final-project": "dev"
+  "github.com/moon-knight13/devops-capstone-project": "dev"
+  "github.com/moon-knight13/nlp-emotion-detection": "dev"
+  "github.com/moon-knight13/m5_projects": "dev"
+  "github.com/moon-knight13/supabase-project": "dev"
+  "github.com/moon-knight13/tdd-bdd-final-project": "dev"
+
+# Non-repo projects (matched by T3 project title)
+project_names:
+  "DnD": "dev"
+  "3d_prints": "3d-print"
+
+# Range-side repos (GitLab on Deploybox, not GitHub):
+#   catapult → green-dev (range infra, exploit ansible playbooks)
+#   Accessed via ctp-bridge, not direct GitHub routing.
+
+# Default when no route matches
+default: "dev"

@@ -14,22 +14,32 @@ scope which skills, tools, and rules are active for a given domain.
 | Mode | Domain | Switch |
 |------|--------|--------|
 | `platform-ops` | Framework maintenance, MCP dev, CI, board work | `/mode platform-ops` |
+| `dev` | General software development | `/mode dev` |
 | `green-dev` | Range infrastructure build via catapult | `/mode green-dev` |
 | `red-team` | Offensive ops against authorized targets | `/mode red-team` |
 | `red-dev` | Exploit dev, RE, CVE research on test range | `/mode red-dev` |
 | `purple` | Attack + detection validation with scoring | `/mode purple` |
+| `ctf` | CTF challenges (HTB/THM/range) | `/mode ctf` |
+| `pentest` | Client penetration testing | `/mode pentest` |
+| `bounty` | Bug bounty hunting | `/mode bounty` |
 | `homelab` | Homelab IaC development (Ansible/Nix/Docker) | `/mode homelab` |
+| `3d-print` | 3D model generation and print prep | `/mode 3d-print` |
 
 ### Routing — WHEN TO SWITCH
 
 When the operator's intent maps to a domain, suggest the mode before acting:
 
+- Framework skills, hooks, MCP servers, CI → `platform-ops`
+- General coding, scripting unrelated to range/harness → `dev`
 - Building/deploying range infrastructure → `green-dev`
 - Offensive targeting, recon, lateral movement → `red-team`
 - CVE research, binary RE, exploit PoC → `red-dev`
 - Attack + detect validation → `purple`
-- Framework skills, hooks, MCP servers, CI → `platform-ops`
+- CTF challenges, HTB/THM boxes → `ctf`
+- Client pentest with SOW → `pentest`
+- Bug bounty program work → `bounty`
 - Ansible playbooks, homelab infra, NixOS → `homelab`
+- 3D model design and printing → `3d-print`
 - General questions, planning, cross-domain → stay in `base`
 
 Do NOT execute domain-specific work in base. Suggest the mode. The operator
@@ -73,7 +83,7 @@ for clarity in base context:
 ### Tool Policy
 
 Base mode has full MCP access for orchestration, health checks, and
-dispatch routing. Only `local-ollama` is denied. Domain-specific work
+dispatch routing. No tools denied. Domain-specific work
 still belongs in domain modes — base uses full access for diagnostics
 and spoke readiness verification, not for executing domain operations.
 
@@ -81,11 +91,11 @@ and spoke readiness verification, not for executing domain operations.
 
 ```
 Hub (this machine)
-├── Deploybox (SSH) → catapult, ctp-bridge, GitLab
+├── GitHub (HTTPS) → code repos (my_claude_dev, gamefinder, etc.)
+├── Deploybox (SSH) → catapult, ctp-bridge, range GitLab
 ├── Kali (SSH) → tuoni C2, offensive tooling
 ├── Providentia (HTTPS) → range ground truth
-├── Wiki (HTTPS) → outline documentation
-└── GitLab (HTTPS) → code repos, READMEs
+└── Wiki (HTTPS) → outline documentation
 ```
 
 MCPs bridge these spokes into the session. Run `/spoke-health` to check

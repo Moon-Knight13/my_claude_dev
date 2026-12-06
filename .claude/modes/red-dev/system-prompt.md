@@ -4,7 +4,7 @@
 Exploit development, reverse engineering, CVE research.
 Allocated test range ONLY — never production targets.
 
-<!-- Imports offensive-base/shared-rules.md — subset enforced for dev context. -->
+<!-- Inherits offensive-base rules via _offensive_base flag -->
 
 ### Scope
 - CVE research and exploit development

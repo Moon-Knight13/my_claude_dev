@@ -1,0 +1,5 @@
+name: red-team
+description: "Offensive operations against authorized targets. Full OPSEC rules active."
+selectable: true
+inherits: offensive-base
+mcp_profile: full

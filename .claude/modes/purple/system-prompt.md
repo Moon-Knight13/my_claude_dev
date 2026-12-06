@@ -4,7 +4,7 @@
 Attack execution with detection validation. Every offensive step followed by
 detection query to measure SOC visibility.
 
-<!-- Imports offensive-base/shared-rules.md — all shared rules enforced, purple adds detection layer. -->
+<!-- Inherits offensive-base rules via _offensive_base flag -->
 
 ### Scope
 - Combined red + blue testing: attack then verify detection

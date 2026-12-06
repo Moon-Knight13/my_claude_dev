@@ -1,0 +1,4 @@
+name: green-dev
+description: "Range infrastructure build and configure. Providentia-first, GitLab READMEs, spoke deploy."
+selectable: true
+mcp_profile: core

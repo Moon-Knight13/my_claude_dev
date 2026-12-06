@@ -75,12 +75,12 @@ else
 fi
 
 echo ""
-echo "--- platform-ops denies local-ollama ---"
-result="$(_call_hook platform-ops mcp__local-ollama__chat)"
+echo "--- 3d-print denies tuoni-mcp ---"
+result="$(_call_hook 3d-print mcp__tuoni-mcp__tuoni_send_command)"
 if _is_denied "$result"; then
-    ok "platform-ops denies mcp__local-ollama__chat"
+    ok "3d-print denies mcp__tuoni-mcp__tuoni_send_command"
 else
-    fail "platform-ops should deny mcp__local-ollama__chat"
+    fail "3d-print should deny mcp__tuoni-mcp__tuoni_send_command"
 fi
 
 echo ""
@@ -123,12 +123,12 @@ else
 fi
 
 echo ""
-echo "--- red-team denies local-ollama ---"
-result="$(_call_hook red-team mcp__local-ollama__chat)"
+echo "--- dev denies tuoni-mcp ---"
+result="$(_call_hook dev mcp__tuoni-mcp__tuoni_send_command)"
 if _is_denied "$result"; then
-    ok "red-team denies mcp__local-ollama__chat"
+    ok "dev denies mcp__tuoni-mcp__tuoni_send_command"
 else
-    fail "red-team should deny mcp__local-ollama__chat"
+    fail "dev should deny mcp__tuoni-mcp__tuoni_send_command"
 fi
 
 echo ""
@@ -169,8 +169,8 @@ fi
 
 echo ""
 echo "--- deny message includes mode name ---"
-result="$(_call_hook platform-ops mcp__local-ollama__chat)"
-if echo "$result" | grep -q "platform-ops"; then
+result="$(_call_hook 3d-print mcp__tuoni-mcp__tuoni_send_command)"
+if echo "$result" | grep -q "3d-print"; then
     ok "deny message includes mode name"
 else
     fail "deny message should include mode name"

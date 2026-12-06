@@ -1,7 +1,7 @@
 # homelab mode — IaC development + security hardening.
 # Deny offensive operations tools; allow security reference for defensive design.
 #
-# Blocked: C2, range recon, RE, range wiki, AD recon, password cracking.
+# Blocked: C2, range recon, range wiki, AD recon, password cracking.
 # Allowed (denied in platform-ops/dev but useful here):
 #   obsidian-mcp   — homelab LLM Wiki knowledge base
 #   cve-mcp        — security fitness, EOL assessment
@@ -12,10 +12,7 @@
 deny:
   - "mcp__tuoni-mcp__*"
   - "mcp__range-intel__*"
-  - "mcp__rea-mcp__*"
   - "mcp__outline-readonly__*"
   - "mcp__outline-write__*"
-  - "mcp__ghidra-mcp__*"
   - "mcp__bloodhound-mcp__*"
   - "mcp__hashcat-mcp__*"
-  - "mcp__local-ollama__*"

@@ -16,7 +16,7 @@ No engagement active. No OPSEC rules apply.
 
 ### What this mode is NOT for
 - Any offensive operation (use red-team)
-- Exploit development or RE (use red-dev)
+- Exploit development or heavy RE (use red-dev)
 - Range infrastructure deployment (use green-dev)
 - Framework/harness development (use platform-ops)
 - CTF challenges (use ctf)
@@ -24,8 +24,8 @@ No engagement active. No OPSEC rules apply.
 - Bug bounty hunting (use bounty)
 
 ### Available tools
-- local-ollama (code assistance)
 - All standard development tools (git, npm, docker, bash)
+- rea-mcp, ghidra-mcp (binary analysis for dependency/library/protocol understanding)
 
 ### Skill Filter for dev mode
 Preferred skills: bmad-*, superpowers:*.
@@ -33,5 +33,4 @@ Do NOT invoke offensive or engagement skills unless operator explicitly requests
 
 ### Readiness check
 
-Verify model failover chain: local-ollama reachable (tertiary fallback).
 No spoke or MCP infrastructure required for general dev work.

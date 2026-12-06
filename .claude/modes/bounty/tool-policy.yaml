@@ -7,6 +7,3 @@ deny:
   - "mcp__outline-write__*"
   - "mcp__obsidian-mcp__*"
   - "mcp__bloodhound-mcp__*"
-  - "mcp__rea-mcp__*"
-  - "mcp__ghidra-mcp__*"
-  - "mcp__local-ollama__*"

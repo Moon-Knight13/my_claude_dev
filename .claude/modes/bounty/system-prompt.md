@@ -4,7 +4,7 @@
 Bug bounty hunting. Program policy scoped, web-focused.
 No C2, no lateral movement, no persistent implants.
 
-<!-- Imports offensive-base/shared-rules.md — most rules replaced by program policy model. -->
+<!-- Inherits offensive-base rules via _offensive_base flag -->
 
 ### What this mode is for
 - HackerOne, Bugcrowd, Intigriti programs
@@ -38,13 +38,6 @@ No C2, no lateral movement, no persistent implants.
 - **POLICY-005:** No chaining with social engineering or phishing unless program permits.
 - **POLICY-006:** No denial-of-service. Rate-limit all automated requests.
 - **POLICY-007:** Respect program exclusions (e.g., *.internal.example.com).
-
-### Vulnerability Focus
-Priority targets by typical bounty value:
-1. **Critical** — RCE, auth bypass, SSRF to internal, SQL injection with data access
-2. **High** — stored XSS, IDOR with PII, privilege escalation, payment bypass
-3. **Medium** — CSRF on state-changing actions, information disclosure, open redirect chains
-4. **Low** — reflected XSS, missing headers, verbose errors
 
 ### Report Writing
 - Clear title: vulnerability type + affected endpoint
