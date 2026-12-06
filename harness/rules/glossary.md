@@ -50,7 +50,6 @@ use those synonyms — they create ambiguity.
 |------|-----------|-------|----------|
 | ctp-bridge | The only authorized path to run catapult (`ctp`) commands. Gates on live inventory query and explicit override. No `ASSUME_YES`. | "deploy script" | catapult, deploy box |
 | catapult | The deployment tool (`ctp`) running in a container on the deploy box. All access through ctp-bridge. | "ctp" (use for the CLI itself) | ctp-bridge |
-| killswitch | Credential shredding mechanism that activates when no live SSH session exists. Removes tokens and passwords stored outside workspace. | | |
 | provenance | Tracking of tool call origins and data lineage. Hook at `.claude/hooks/pretooluse-provenance.sh` logs to `.claude/audit/provenance.jsonl`. | "audit trail" (broader) | |
 | pre-flight | A connectivity or readiness check run before switching to an operational mode or starting an engagement. Verifies spoke access, MCP health, DNS. | "health check" (different scope) | exercise zone |
 
