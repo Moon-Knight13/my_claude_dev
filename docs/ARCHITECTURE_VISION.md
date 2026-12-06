@@ -81,7 +81,6 @@ Most MCP servers are universal. Only three are range-locked:
 | `mitre-mcp` | Universal | red-team, purple, pentest |
 | `cve-mcp` | Universal | red-dev, pentest, bounty, purple |
 | `lolbins-mcp` | Universal | red-team, purple, ctf |
-| `local-ollama` | Universal | All modes |
 
 ## T3-Native Routing
 
