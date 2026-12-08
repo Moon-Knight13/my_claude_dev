@@ -29,6 +29,7 @@ routes:
   "github.com/moon-knight13/medicat-usb": "homelab"
 
   # Software dev
+  "github.com/moon-knight13/threat-horizon": "dev"
   "github.com/moon-knight13/gamefinder": "dev"
   "github.com/moon-knight13/dnd": "dev"
   "github.com/moon-knight13/dndcharactercreator": "dev"
