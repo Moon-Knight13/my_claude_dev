@@ -115,6 +115,15 @@
             "command": "$CLAUDE_PROJECT_DIR/scripts/hooks/homelab-leak-guard.sh"
           }
         ]
+      },
+      {
+        "matcher": "mcp__tuoni-mcp__tuoni_payload_create|mcp__tuoni-mcp__tuoni_payload_download|mcp__tuoni-mcp__tuoni_listener_create",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/scripts/hooks/tuoni-c2-grounding.sh"
+          }
+        ]
       }
     ],
     "PostToolUse": [

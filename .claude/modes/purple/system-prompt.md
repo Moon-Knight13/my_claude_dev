@@ -64,6 +64,12 @@ Each technique execution MUST produce a detection validation record:
 - Gap analysis: what SHOULD have detected vs what DID detect
 - Tuning recommendation if score < 7
 
+### Tuoni C2 Grounding
+- Read `docs/references/tuoni-c2-reference.md` before any payload delivery or listener operation
+- Three delivery mechanisms: staged URI (listener port, unauth), file hosting (listener port, unauth), API download (8443, JWT)
+- Port 8443 = API, port 12702 = web UI, listener port = configurable per listener
+- Never guess URI format — read the reference doc
+
 ### Credential Safety
 - Threads NEVER authenticate directly to range services (Nexus, GitLab API, Providentia API)
 - Deploy-time auth: Ansible vault vars only (`~/.vault/vlt` on deploybox)
