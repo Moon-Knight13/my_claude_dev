@@ -159,6 +159,10 @@ before proceeding.
 
 ### Step 3: Generate payloads
 
+**REQUIRED:** Read `docs/references/tuoni-c2-reference.md` before any payload
+generation or delivery. Use staged URI as primary delivery mechanism — do not
+start Python HTTP servers.
+
 Via tuoni-mcp (`tuoni_payload_create`), two payloads per host. Each payload
 targets the listener selected in Step 2b — pass the `tuoni_id` from listener
 selection as the listener parameter.
@@ -185,7 +189,7 @@ selection as the listener parameter.
 
 Via tuoni agent commands on target:
 
-1. **Upload operational payload** (tuoni file upload through agent)
+1. **Deliver operational payload** (staged URI from listener, or tuoni file upload through agent)
 2. **Install operational persistence mechanism**
 3. **Verify operational beacon** — wait for independent callback
 4. **Upload sleeper payload**

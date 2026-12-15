@@ -27,6 +27,19 @@ operator acknowledgement.
 3. **Wiki** via outline-readonly — broader context, vulnerability research
 4. **Reference MCPs** (HackTricks, MITRE, LOLBins) — technique detail when above insufficient
 
+### Tuoni C2 Grounding
+- Read `docs/references/tuoni-c2-reference.md` before any payload delivery or listener operation
+- Three delivery mechanisms: staged URI (listener port, unauth), file hosting (listener port, unauth), API download (8443, JWT)
+- Port 8443 = API, port 12702 = web UI, listener port = configurable per listener
+- Never guess URI format — read the reference doc
+
+### Credential Safety
+- Threads NEVER authenticate directly to range services (Nexus, GitLab API, Providentia API)
+- Deploy-time auth: Ansible vault vars only (`~/.vault/vlt` on deploybox)
+- Upload/write operations to Nexus: operator-only. Write script, don't execute.
+- Use ctp-bridge for catapult ops (vault-managed internally)
+- Blocked: `curl -u`, `--upload-file` to `repo.crp.cr14.net`, `request_secret` for range creds
+
 ### Skill Filter
 
 Allowed skills in red-team mode:

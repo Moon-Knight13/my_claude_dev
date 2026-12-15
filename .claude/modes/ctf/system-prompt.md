@@ -36,6 +36,12 @@ Obsidian documentation encouraged but not mandatory.
 - **Single box:** skip Obsidian unless you want a writeup artifact.
 - When used, follow llm-wiki structure but without the mandatory logging pipeline.
 
+### Tuoni C2 Grounding
+- Read `docs/references/tuoni-c2-reference.md` before any payload delivery or listener operation
+- Three delivery mechanisms: staged URI (listener port, unauth), file hosting (listener port, unauth), API download (8443, JWT)
+- Port 8443 = API, port 12702 = web UI, listener port = configurable per listener
+- Never guess URI format — read the reference doc
+
 ### Skill Adaptation
 Skills adapt to CTF mode automatically:
 - Persistence optional (persist-swarm available but not enforced)
