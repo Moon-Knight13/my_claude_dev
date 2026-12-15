@@ -27,6 +27,13 @@ operator acknowledgement.
 3. **Wiki** via outline-readonly — broader context, vulnerability research
 4. **Reference MCPs** (HackTricks, MITRE, LOLBins) — technique detail when above insufficient
 
+### Credential Safety
+- Threads NEVER authenticate directly to range services (Nexus, GitLab API, Providentia API)
+- Deploy-time auth: Ansible vault vars only (`~/.vault/vlt` on deploybox)
+- Upload/write operations to Nexus: operator-only. Write script, don't execute.
+- Use ctp-bridge for catapult ops (vault-managed internally)
+- Blocked: `curl -u`, `--upload-file` to `repo.crp.cr14.net`, `request_secret` for range creds
+
 ### Skill Filter
 
 Allowed skills in red-team mode:

@@ -43,6 +43,13 @@ Before starting dev work, verify:
 
 If tuoni-mcp or obsidian-mcp unreachable: STOP. Report degraded state.
 
+### Credential Safety
+- Threads NEVER authenticate directly to range services (Nexus, GitLab API, Providentia API)
+- Deploy-time auth: Ansible vault vars only (`~/.vault/vlt` on deploybox)
+- Upload/write operations to Nexus: operator-only. Write script, don't execute.
+- Use ctp-bridge for catapult ops (vault-managed internally)
+- Blocked: `curl -u`, `--upload-file` to `repo.crp.cr14.net`, `request_secret` for range creds
+
 ### Skill Filter
 
 Allowed skills in red-dev mode:

@@ -46,6 +46,13 @@ Range infrastructure build and configuration. Deploy boxes via catapult spoke.
 5. **Validate** — compare deployed state against Providentia expected state
 6. **Document** — update GitLab README with changes
 
+### Credential Safety
+- Threads NEVER authenticate directly to range services (Nexus, GitLab API, Providentia API)
+- Deploy-time auth: Ansible vault vars only (`~/.vault/vlt` on deploybox)
+- Upload/write operations to Nexus: operator-only. Write script, don't execute.
+- Use ctp-bridge for catapult ops (vault-managed internally)
+- Blocked: `curl -u`, `--upload-file` to `repo.crp.cr14.net`, `request_secret` for range creds
+
 ### Readiness check
 
 Before deploying to range: verify deploy spoke SSH reachable, range-intel

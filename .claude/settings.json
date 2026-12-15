@@ -91,6 +91,19 @@
           {
             "type": "command",
             "command": "$CLAUDE_PROJECT_DIR/scripts/hooks/pretooluse-gitlab-write-guard.sh"
+          },
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/scripts/hooks/cred-guard.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__t3-code__request_secret",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/scripts/hooks/cred-guard-secret.sh"
           }
         ]
       },
