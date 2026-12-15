@@ -266,9 +266,9 @@ then transfer via available channel (SCP, in-band exploit data, pivot).
 `httpCallbacks.hosts` is embedded in every generated payload. If the payload is
 captured and reverse-engineered, these addresses are exposed.
 
-**BAD:** `"hosts": ["kali-rt-dev.dcm.ex"]` — identifies attacker Kali box by name
+**BAD:** `"hosts": ["kali-dev.internal.lab"]` — identifies attacker Kali box by name
 **BAD:** `"hosts": ["attacker.local"]` — identifiable naming
-**GOOD:** `"hosts": ["10.181.144.64"]` — grey-net IP, no attribution
+**GOOD:** `"hosts": ["198.51.100.64"]` — grey-net IP, no attribution
 **GOOD:** `"hosts": ["update-service.example.com"]` — legitimate-looking domain
 
 Rule: use grey-net IPs or innocuous domain names. Never named Kali/attacker boxes.
