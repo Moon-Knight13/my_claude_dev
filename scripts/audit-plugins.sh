@@ -151,8 +151,13 @@ validate_hook() {
     fi
 
     # Check for set -e or set -euo pipefail (error handling)
+    # Logging-only hooks that always exit 0 are exempt (they must never block)
     if ! grep -q 'set -e' "$hook_path" 2>/dev/null; then
-        warn "Hook '$hook_name' missing 'set -e' (no error handling)"
+        if grep -q 'exit 0' "$hook_path" 2>/dev/null && grep -qE '(logging only|never blocks)' "$hook_path" 2>/dev/null; then
+            :  # intentionally permissive — logging hook
+        else
+            warn "Hook '$hook_name' missing 'set -e' (no error handling)"
+        fi
     fi
 
     # Check for hardcoded secrets
@@ -341,17 +346,18 @@ for skill_dir in "$SKILLS_DIR"/*/; do
             continue
         fi
 
-        # Skills that reference tuoni need tuoni-mcp not denied
-        if grep -q 'tuoni' "$skill_file" 2>/dev/null; then
+        # Skills that invoke tuoni MCP tools need tuoni-mcp not denied
+        # Match tool call patterns (mcp__tuoni, tuoni_*), not prose mentions
+        if grep -qE 'mcp__tuoni|tuoni_agent|tuoni_command|tuoni_listener|tuoni_payload' "$skill_file" 2>/dev/null; then
             if grep -q 'mcp__tuoni-mcp__' "$policy_file" 2>/dev/null; then
-                warn "Skill '$skill_name' references tuoni but mode '$mode' denies tuoni-mcp"
+                warn "Skill '$skill_name' calls tuoni-mcp tools but mode '$mode' denies tuoni-mcp"
             fi
         fi
 
-        # Skills that reference range-intel need range-intel not denied
-        if grep -qiE 'providentia|range.intel' "$skill_file" 2>/dev/null; then
+        # Skills that invoke range-intel MCP tools need range-intel not denied
+        if grep -qE 'mcp__range-intel|range_intel_' "$skill_file" 2>/dev/null; then
             if grep -q 'mcp__range-intel__' "$policy_file" 2>/dev/null; then
-                warn "Skill '$skill_name' references range-intel but mode '$mode' denies it"
+                warn "Skill '$skill_name' calls range-intel tools but mode '$mode' denies it"
             fi
         fi
     done <<< "$modes_raw"
