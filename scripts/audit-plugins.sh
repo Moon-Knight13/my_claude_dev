@@ -127,7 +127,8 @@ hook_count=0
 
 validate_hook() {
     local hook_path="$1"
-    local hook_name="$(basename "$hook_path")"
+    local hook_name
+    hook_name="$(basename "$hook_path")"
     hook_count=$((hook_count + 1))
 
     if [[ ! -f "$hook_path" ]]; then
@@ -200,7 +201,12 @@ else
     while IFS= read -r hp; do
         [[ -z "$hp" ]] && continue
         # Handle CTP_AUTO_APPROVE_READONLY=1 prefix
-        actual_path="$(echo "$hp" | sed 's/^[A-Z_]*=[^ ]* //')"
+        # Strip leading ENV_VAR=value prefix if present
+        if [[ "$hp" =~ ^[A-Z_]+=[^\ ]+\ (.+)$ ]]; then
+            actual_path="${BASH_REMATCH[1]}"
+        else
+            actual_path="$hp"
+        fi
         if [[ ! -f "$actual_path" ]]; then
             fail "Settings references missing hook: $actual_path"
         else
