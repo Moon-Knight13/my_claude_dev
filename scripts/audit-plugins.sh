@@ -301,14 +301,7 @@ for mcp_dir in "$MCP_DIR"/*/; do
         fail "MCP server '$mcp_name' has no metadata file (package.json, pyproject.toml, or README.md)"
     fi
 
-    # Check for .env.example if the server likely needs env vars
-    if grep -rlq 'os.environ\|process.env\|getenv\|load_dotenv' "$mcp_dir" 2>/dev/null; then
-        if [[ ! -f "$mcp_dir/.env.example" ]]; then
-            warn "MCP server '$mcp_name' reads env vars but has no .env.example"
-        fi
-    fi
-
-    # Ensure no .env committed (only .env.example)
+    # Ensure no .env committed — env vars come from root .env, not per-server
     if [[ -f "$mcp_dir/.env" ]]; then
         fail "MCP server '$mcp_name' has committed .env file (secrets risk)"
     fi
