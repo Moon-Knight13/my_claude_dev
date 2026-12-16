@@ -11,7 +11,25 @@
 # Config: .range-identifiers.conf (blocked subnet patterns)
 set -euo pipefail
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
+# Mode: precommit (default) checks staged files, ci scans a directory tree
+# and outputs redacted results (file:line + pattern class, never matched content).
+MODE="precommit"
+SCAN_DIR=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --ci)       MODE="ci"; shift ;;
+        --scan-dir) SCAN_DIR="$2"; shift 2 ;;
+        -h|--help)
+            echo "Usage: $0 [--ci [--scan-dir <dir>]]"
+            echo "  (default)  pre-commit hook: check staged files"
+            echo "  --ci       CI/report mode: scan tracked files, redacted output"
+            echo "  --scan-dir scan arbitrary directory instead of git repo"
+            exit 0 ;;
+        *) echo "Unknown flag: $1" >&2; exit 2 ;;
+    esac
+done
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo "${SCAN_DIR:-.}")"
 CONF="$REPO_ROOT/.range-identifiers.conf"
 ALLOWLIST="$REPO_ROOT/.range-identifiers-allowlist.txt"
 
@@ -68,45 +86,92 @@ is_allowlisted() {
     return 1
 }
 
-VIOLATIONS=0
-VIOLATION_DETAILS=""
+classify_match() {
+    local line="$1"
+    for p in "${BLOCKED_SUBNETS[@]}"; do
+        if echo "$line" | grep -qE "$p"; then
+            echo "RANGE-SUBNET"
+            return
+        fi
+    done
+    echo "RANGE-KEYWORD"
+}
 
-# Check staged files only
-while IFS= read -r file; do
-    [[ -z "$file" ]] && continue
+scan_file() {
+    local file="$1"
 
     # Skip binary files
     if file --brief --mime-type "$file" 2>/dev/null | grep -qv '^text/'; then
-        continue
+        return
     fi
 
     # Skip allowlisted files
     if is_allowlisted "$file"; then
-        continue
+        return
     fi
 
     # Skip this script itself and its config
+    local base
     base="$(basename "$file")"
     if [[ "$base" == "check-range-identifiers.sh" || "$base" == ".range-identifiers.conf" || "$base" == ".range-identifiers-allowlist.txt" ]]; then
-        continue
+        return
     fi
 
-    matches="$(grep -nE "$COMBINED" "$file" 2>/dev/null || true)"
-    if [[ -n "$matches" ]]; then
-        while IFS= read -r match; do
-            VIOLATIONS=$((VIOLATIONS + 1))
-            VIOLATION_DETAILS="${VIOLATION_DETAILS}  ${file}:${match}\n"
-        done <<< "$matches"
-    fi
-done < <(git diff --cached --name-only --diff-filter=ACM)
+    grep -nE "$COMBINED" "$file" 2>/dev/null || true
+}
 
-if [[ "$VIOLATIONS" -gt 0 ]]; then
-    echo "ERROR: Range-specific identifiers found in staged files ($VIOLATIONS violations)"
-    echo ""
-    echo "These patterns expose real range infrastructure in a public repo:"
-    printf '%b' "$VIOLATION_DETAILS"
-    echo ""
-    echo "Replace with generic IPs (10.0.100.x) and generic names."
-    echo "If intentional, add file to .range-identifiers-allowlist.txt"
-    exit 1
+VIOLATIONS=0
+VIOLATION_FILES=0
+VIOLATION_DETAILS=""
+
+if [[ "$MODE" == "ci" ]]; then
+    # CI mode: scan all text files, output REDACTED (no matched content)
+    TARGET_DIR="${SCAN_DIR:-$REPO_ROOT}"
+    while IFS= read -r file; do
+        [[ -z "$file" ]] && continue
+        matches="$(scan_file "$file")"
+        if [[ -n "$matches" ]]; then
+            VIOLATION_FILES=$((VIOLATION_FILES + 1))
+            while IFS=: read -r lineno content; do
+                VIOLATIONS=$((VIOLATIONS + 1))
+                category="$(classify_match "$content")"
+                VIOLATION_DETAILS="${VIOLATION_DETAILS}  ${file}:${lineno}: [${category}]\n"
+            done <<< "$matches"
+        fi
+    done < <(find "$TARGET_DIR" -type f \( -name '*.sh' -o -name '*.md' -o -name '*.yaml' -o -name '*.yml' -o -name '*.json' -o -name '*.py' -o -name '*.txt' -o -name '*.toml' \) 2>/dev/null)
+
+    if [[ "$VIOLATIONS" -gt 0 ]]; then
+        echo "RANGE-ID VIOLATIONS: $VIOLATIONS in $VIOLATION_FILES files"
+        echo ""
+        printf '%b' "$VIOLATION_DETAILS"
+        echo ""
+        echo "Run without --ci for full match details locally."
+        exit 1
+    else
+        echo "CLEAN: no range identifiers found"
+        exit 0
+    fi
+else
+    # Pre-commit mode: check staged files, show full details for developer
+    while IFS= read -r file; do
+        [[ -z "$file" ]] && continue
+        matches="$(scan_file "$file")"
+        if [[ -n "$matches" ]]; then
+            while IFS= read -r match; do
+                VIOLATIONS=$((VIOLATIONS + 1))
+                VIOLATION_DETAILS="${VIOLATION_DETAILS}  ${file}:${match}\n"
+            done <<< "$matches"
+        fi
+    done < <(git diff --cached --name-only --diff-filter=ACM)
+
+    if [[ "$VIOLATIONS" -gt 0 ]]; then
+        echo "ERROR: Range-specific identifiers found in staged files ($VIOLATIONS violations)"
+        echo ""
+        echo "These patterns expose real range infrastructure in a public repo:"
+        printf '%b' "$VIOLATION_DETAILS"
+        echo ""
+        echo "Replace with generic IPs (10.0.100.x) and generic names."
+        echo "If intentional, add file to .range-identifiers-allowlist.txt"
+        exit 1
+    fi
 fi
