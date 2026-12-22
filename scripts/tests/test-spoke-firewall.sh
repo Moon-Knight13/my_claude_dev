@@ -62,7 +62,7 @@ out="$(
     OUTLINE_HOST="" \
     run_fw
 )"
-if echo "$out" | grep -q "spoke-firewall: 0 spoke IPs"; then
+if echo "$out" | grep -q "spoke-firewall: 0 entries added to allowed-domains"; then
     ok "no-vars-adds-zero"
 else
     bad "no-vars-adds-zero" "expected 0 IPs added: $out"
@@ -131,7 +131,7 @@ out="$(
     OUTLINE_HOST="10.100.0.21" \
     run_fw
 )"
-if echo "$out" | grep -q "spoke-firewall: 5 spoke IPs"; then
+if echo "$out" | grep -q "spoke-firewall: 5 entries added to allowed-domains"; then
     ok "five-vars-count"
 else
     bad "five-vars-count" "expected 5: $out"
