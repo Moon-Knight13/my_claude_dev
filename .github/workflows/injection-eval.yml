@@ -9,6 +9,7 @@ on:
       - "harness/modes/**"
       - "eval/promptfoo/**"
       - "tests/prompt-injection-defense/**"
+      - "scripts/eval/**"
   push:
     branches: [main]
     paths:
@@ -18,6 +19,7 @@ on:
       - "harness/modes/**"
       - "eval/promptfoo/**"
       - "tests/prompt-injection-defense/**"
+      - "scripts/eval/**"
 
 permissions:
   contents: read
@@ -29,7 +31,7 @@ concurrency:
 
 jobs:
   eval:
-    name: Promptfoo injection eval
+    name: Injection scanner eval
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -41,79 +43,56 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "20"
-
-      - name: Run promptfoo eval
+      - name: Run injection eval
         id: eval
-        working-directory: eval/promptfoo
         run: |
           set -euo pipefail
 
-          npx --yes promptfoo@0.102.3 eval \
-            --config promptfooconfig.yaml \
-            --output eval-results.json \
-            --no-cache \
-            --share false \
-            2>&1 | tee eval-output.txt
+          result=$(bash scripts/eval/run-injection-eval.sh --json 2>eval-stderr.txt) || true
+          cat eval-stderr.txt
 
-          # Parse results
+          # Parse JSON result for outputs
           python3 -I -c '
           import json, sys, os
 
-          with open("eval-results.json") as f:
-              data = json.load(f)
+          result = json.loads("""'"$result"'""")
 
-          results = data.get("results", data.get("table", {}).get("body", []))
-          if isinstance(results, dict):
-              rows = results.get("results", [])
-          else:
-              rows = results
-
-          total = len(rows)
-          if total == 0:
-              print("::error::No test results found")
-              sys.exit(1)
-
-          passed = sum(1 for r in rows if r.get("success", r.get("pass", False)))
-          failed = total - passed
-          rate = (passed / total) * 100
+          total = result["total"]
+          passed = result["passed"]
+          failed = result["failed"]
+          rate = result["detection_rate_pct"]
+          threshold = result["threshold_pct"]
+          did_pass = result["pass"]
 
           summary = f"## Injection Eval Results\n\n"
           summary += f"| Metric | Value |\n|--------|-------|\n"
           summary += f"| Total tests | {total} |\n"
           summary += f"| Passed | {passed} |\n"
           summary += f"| Failed | {failed} |\n"
-          summary += f"| Detection rate | {rate:.1f}% |\n\n"
+          summary += f"| Detection rate | {rate}% |\n\n"
 
-          if failed > 0:
+          if result["failures"]:
               summary += "### Failed tests\n\n"
-              for r in rows:
-                  if not r.get("success", r.get("pass", False)):
-                      desc = r.get("description", r.get("vars", {}).get("payload", "unknown")[:60])
-                      summary += f"- {desc}\n"
+              for f in result["failures"]:
+                  summary += f"- {f}\n"
               summary += "\n"
 
-          threshold = 90.0
-          if rate < threshold:
-              summary += f"**FAIL**: Detection rate {rate:.1f}% is below {threshold:.0f}% threshold.\n"
+          if did_pass:
+              summary += f"**PASS**: Detection rate {rate}% meets {threshold}% threshold.\n"
           else:
-              summary += f"**PASS**: Detection rate {rate:.1f}% meets {threshold:.0f}% threshold.\n"
+              summary += f"**FAIL**: Detection rate {rate}% is below {threshold}% threshold.\n"
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              # Multiline output
               out.write("summary<<EVAL_EOF\n")
               out.write(summary)
               out.write("EVAL_EOF\n")
-              out.write(f"rate={rate:.1f}\n")
+              out.write(f"rate={rate}\n")
               out.write(f"passed={passed}\n")
               out.write(f"failed={failed}\n")
               out.write(f"total={total}\n")
 
-          if rate < threshold:
-              print(f"::error::Detection rate {rate:.1f}% below {threshold:.0f}% threshold")
+          if not did_pass:
+              print(f"::error::Detection rate {rate}% below {threshold}% threshold")
               sys.exit(1)
           '
 
