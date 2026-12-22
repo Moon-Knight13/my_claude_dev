@@ -303,9 +303,8 @@ tracker_export() {
             last_used: (sort_by(.timestamp) | last | .timestamp)
         }) | sort_by(-.success_rate)')
 
-    local total_attempts total_successes overall_rate
+    local total_attempts overall_rate
     total_attempts=$(echo "$report_json" | jq '[.[].attempts] | add')
-    total_successes=$(echo "$report_json" | jq '[.[].successes] | add')
     overall_rate=$(echo "$report_json" | jq '
         ([.[].successes] | add) as $s |
         ([.[].partials] | add) as $p |
