@@ -88,7 +88,7 @@ converts them to the test-payloads.json format.
 python3 scripts/eval/corpus-expander.py
 
 # With Tensor Trust (gated, needs HF token)
-python3 scripts/eval/corpus-expander.py --hf-token hf_xxxxx
+python3 scripts/eval/corpus-expander.py --hf-token YOUR_HF_TOKEN
 ```
 
 Raw downloads go to `data/corpus-raw/` (gitignored). The curated committed
