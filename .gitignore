@@ -128,3 +128,6 @@ playbooks/files/*.jar
 playbooks/files/*.pub
 !playbooks/files/*.pub.example
 config/vllm/tool-parser/
+
+# Raw corpus expansion data (downloaded by scripts/eval/corpus-expander.py)
+data/corpus-raw/
