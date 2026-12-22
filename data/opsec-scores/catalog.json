@@ -1,0 +1,251 @@
+{
+  "version": "1.0.0",
+  "max_penalty": 240,
+  "detection_multipliers": {
+    "low": 1,
+    "medium": 2,
+    "high": 3,
+    "critical": 4
+  },
+  "techniques": [
+    {
+      "technique_id": "T1059.001",
+      "technique_name": "PowerShell",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "child_process", "weight": 8, "detection_likelihood": "high", "description": "spawns powershell.exe — high-value IOA for all EDR" },
+        { "type": "event_log", "weight": 9, "detection_likelihood": "critical", "description": "AMSI telemetry + ScriptBlock logging captures full content" },
+        { "type": "memory_artifact", "weight": 5, "detection_likelihood": "medium", "description": "in-memory script execution observable via ETW" }
+      ],
+      "notes": "Avoid when Defender detected (AMSI). Use compiled binaries instead."
+    },
+    {
+      "technique_id": "T1059.003",
+      "technique_name": "Windows Command Shell",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "child_process", "weight": 6, "detection_likelihood": "medium", "description": "spawns cmd.exe — moderate IOA" },
+        { "type": "event_log", "weight": 4, "detection_likelihood": "medium", "description": "command-line audit logging if enabled" }
+      ],
+      "notes": "Lower risk than PowerShell. Still logged if command-line auditing enabled."
+    },
+    {
+      "technique_id": "T1053.005",
+      "technique_name": "Scheduled Task",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "registry_write", "weight": 7, "detection_likelihood": "high", "description": "task registration in registry" },
+        { "type": "event_log", "weight": 8, "detection_likelihood": "high", "description": "Task Scheduler event IDs 106/140/141" },
+        { "type": "child_process", "weight": 5, "detection_likelihood": "medium", "description": "schtasks.exe or COM object creation" }
+      ],
+      "notes": "Well-monitored persistence mechanism. Consider AT via COM for lower footprint."
+    },
+    {
+      "technique_id": "T1543.003",
+      "technique_name": "Windows Service",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "registry_write", "weight": 8, "detection_likelihood": "high", "description": "service registration under HKLM\\SYSTEM\\CurrentControlSet\\Services" },
+        { "type": "event_log", "weight": 7, "detection_likelihood": "high", "description": "System event ID 7045 (service installed)" },
+        { "type": "file_write", "weight": 6, "detection_likelihood": "medium", "description": "service binary written to disk" },
+        { "type": "child_process", "weight": 5, "detection_likelihood": "medium", "description": "sc.exe or services.exe spawns" }
+      ],
+      "notes": "Noisy persistence. Carbon Black and CrowdStrike track full service lifecycle."
+    },
+    {
+      "technique_id": "T1055.001",
+      "technique_name": "DLL Injection",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "memory_artifact", "weight": 8, "detection_likelihood": "critical", "description": "cross-process memory write via WriteProcessMemory/NtWriteVirtualMemory" },
+        { "type": "child_process", "weight": 7, "detection_likelihood": "high", "description": "CreateRemoteThread or thread hijack in target process" }
+      ],
+      "notes": "SentinelOne kernel-level telemetry catches this. Avoid against autonomous EDR."
+    },
+    {
+      "technique_id": "T1547.001",
+      "technique_name": "Registry Run Keys",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "registry_write", "weight": 6, "detection_likelihood": "high", "description": "HKCU/HKLM Run/RunOnce key modification" },
+        { "type": "file_write", "weight": 4, "detection_likelihood": "medium", "description": "payload binary or script on disk" }
+      ],
+      "notes": "Commonly monitored autorun location. EDR baseline this key."
+    },
+    {
+      "technique_id": "T1003.001",
+      "technique_name": "LSASS Memory",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "memory_artifact", "weight": 9, "detection_likelihood": "critical", "description": "LSASS process memory access — top-tier IOA" },
+        { "type": "child_process", "weight": 8, "detection_likelihood": "critical", "description": "process accessing lsass.exe triggers immediate alert" },
+        { "type": "event_log", "weight": 7, "detection_likelihood": "high", "description": "Sysmon event ID 10 (process access) on LSASS" }
+      ],
+      "notes": "Maximum noise. CrowdStrike, SentinelOne, Defender all auto-block. Use config file harvest instead."
+    },
+    {
+      "technique_id": "T1003.003",
+      "technique_name": "NTDS",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "file_write", "weight": 8, "detection_likelihood": "high", "description": "ntds.dit copy via shadow copy or ntdsutil" },
+        { "type": "child_process", "weight": 7, "detection_likelihood": "high", "description": "vssadmin.exe or ntdsutil.exe invocation" },
+        { "type": "event_log", "weight": 6, "detection_likelihood": "medium", "description": "volume shadow copy creation events" }
+      ],
+      "notes": "Domain controller only. Very noisy. Stage offline extraction if possible."
+    },
+    {
+      "technique_id": "T1021.002",
+      "technique_name": "SMB/Windows Admin Shares",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "network_connection", "weight": 5, "detection_likelihood": "medium", "description": "SMB connection on port 445" },
+        { "type": "event_log", "weight": 4, "detection_likelihood": "medium", "description": "logon event 4624 type 3 + share access 5140/5145" }
+      ],
+      "notes": "Blends with legitimate traffic in AD environments. Watch for lateral movement correlation rules."
+    },
+    {
+      "technique_id": "T1021.001",
+      "technique_name": "Remote Desktop Protocol",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "network_connection", "weight": 6, "detection_likelihood": "medium", "description": "RDP connection on port 3389" },
+        { "type": "event_log", "weight": 7, "detection_likelihood": "high", "description": "RDP logon events 4624 type 10 + TerminalServices logs" }
+      ],
+      "notes": "Highly logged. Use only when RDP is normal for the environment."
+    },
+    {
+      "technique_id": "T1218.011",
+      "technique_name": "Rundll32",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "child_process", "weight": 4, "detection_likelihood": "low", "description": "rundll32.exe — legitimate LOLBin, low standalone suspicion" }
+      ],
+      "notes": "Good LOLBin for proxy execution. Command-line args may be flagged by behavioral rules."
+    },
+    {
+      "technique_id": "T1218.005",
+      "technique_name": "Mshta",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "child_process", "weight": 5, "detection_likelihood": "medium", "description": "mshta.exe execution" },
+        { "type": "network_connection", "weight": 6, "detection_likelihood": "high", "description": "HTA payload fetch if remote URL used" }
+      ],
+      "notes": "Network artifact only if fetching remote HTA. Local HTA is stealthier."
+    },
+    {
+      "technique_id": "T1070.004",
+      "technique_name": "File Deletion",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "file_write", "weight": 3, "detection_likelihood": "low", "description": "file deletion observable via Sysmon event 23 or auditd" }
+      ],
+      "notes": "Low noise. Some EDR log deletions in high-value directories."
+    },
+    {
+      "technique_id": "T1082",
+      "technique_name": "System Information Discovery",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "child_process", "weight": 2, "detection_likelihood": "low", "description": "systeminfo/uname/hostname — blends with admin activity" }
+      ],
+      "notes": "Very stealthy. Single-command enum rarely triggers alerts."
+    },
+    {
+      "technique_id": "T1057",
+      "technique_name": "Process Discovery",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "child_process", "weight": 2, "detection_likelihood": "low", "description": "tasklist/ps — standard admin commands" }
+      ],
+      "notes": "Very stealthy. Rapid repeated invocation may trigger behavioral anomaly."
+    },
+    {
+      "technique_id": "T1016",
+      "technique_name": "System Network Configuration Discovery",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "child_process", "weight": 3, "detection_likelihood": "low", "description": "ipconfig/ifconfig/ip — routine network commands" }
+      ],
+      "notes": "Low risk. Cluster of network recon commands may trigger correlation rules."
+    },
+    {
+      "technique_id": "T1105",
+      "technique_name": "Ingress Tool Transfer",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "network_connection", "weight": 7, "detection_likelihood": "high", "description": "outbound connection to staging server" },
+        { "type": "file_write", "weight": 8, "detection_likelihood": "high", "description": "binary/tool written to disk — reputation check by EDR" }
+      ],
+      "notes": "Carbon Black reputation scoring catches unknown binaries. Prefer LOLBins."
+    },
+    {
+      "technique_id": "T1569.002",
+      "technique_name": "Service Execution",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "child_process", "weight": 6, "detection_likelihood": "medium", "description": "services.exe spawns child process" },
+        { "type": "event_log", "weight": 5, "detection_likelihood": "medium", "description": "service start event logging" }
+      ],
+      "notes": "Moderate noise. Used with PSExec-style lateral movement."
+    },
+    {
+      "technique_id": "T1071.001",
+      "technique_name": "Web Protocols",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "network_connection", "weight": 3, "detection_likelihood": "low", "description": "HTTPS C2 blends with normal web traffic" }
+      ],
+      "notes": "Stealthy C2 channel. Cortex XDR with PAN firewall may inspect TLS metadata."
+    },
+    {
+      "technique_id": "T1095",
+      "technique_name": "Non-Application Layer Protocol",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "network_connection", "weight": 8, "detection_likelihood": "high", "description": "raw socket or ICMP/DNS tunneling stands out in network baseline" }
+      ],
+      "notes": "Easily detected by network monitoring. Use only when standard protocols blocked."
+    },
+    {
+      "technique_id": "T1027",
+      "technique_name": "Obfuscated Files or Information",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "file_write", "weight": 6, "detection_likelihood": "high", "description": "obfuscated/encoded payload on disk — ML engines flag high entropy" }
+      ],
+      "notes": "Sophos Deep Learning and SentinelOne behavioral AI detect high-entropy files."
+    },
+    {
+      "technique_id": "T1140",
+      "technique_name": "Deobfuscate/Decode Files or Information",
+      "platforms": ["windows", "linux", "macos"],
+      "artifacts": [
+        { "type": "child_process", "weight": 4, "detection_likelihood": "medium", "description": "certutil/base64 decode invocation" },
+        { "type": "memory_artifact", "weight": 3, "detection_likelihood": "low", "description": "decoded content in process memory" }
+      ],
+      "notes": "certutil -decode is a well-known IOA. Use native APIs where possible."
+    },
+    {
+      "technique_id": "T1078.002",
+      "technique_name": "Valid Accounts: Domain Accounts",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "event_log", "weight": 5, "detection_likelihood": "medium", "description": "authentication events 4624/4625 — blends if creds are valid" },
+        { "type": "network_connection", "weight": 3, "detection_likelihood": "low", "description": "Kerberos/NTLM auth traffic" }
+      ],
+      "notes": "Stealthy with valid creds. M365 correlation (Defender+Copilot) may flag unusual logon patterns."
+    },
+    {
+      "technique_id": "T1047",
+      "technique_name": "Windows Management Instrumentation",
+      "platforms": ["windows"],
+      "artifacts": [
+        { "type": "child_process", "weight": 6, "detection_likelihood": "medium", "description": "wmiprvse.exe child process creation" },
+        { "type": "event_log", "weight": 5, "detection_likelihood": "medium", "description": "WMI event logging" },
+        { "type": "network_connection", "weight": 4, "detection_likelihood": "medium", "description": "DCOM/WMI network traffic on port 135+" }
+      ],
+      "notes": "Common lateral movement vector. CrowdStrike correlates WMI process chains."
+    }
+  ]
+}
