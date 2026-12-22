@@ -146,7 +146,7 @@
         ]
       },
       {
-        "matcher": "mcp__tuoni-mcp__tuoni_command_get|mcp__tuoni-mcp__tuoni_command_execute|mcp__tuoni-mcp__tuoni_agent_list|mcp__tuoni-mcp__tuoni_file_read",
+        "matcher": "mcp__tuoni-mcp__tuoni_command_get|mcp__tuoni-mcp__tuoni_agents_list|mcp__tuoni-mcp__tuoni_file_read|mcp__tuoni-mcp__tuoni_commands_list|mcp__tuoni-mcp__tuoni_commands_search|mcp__tuoni-mcp__tuoni_discovery_hosts_list|mcp__tuoni-mcp__tuoni_services_list",
         "hooks": [
           {
             "type": "command",
