@@ -55,6 +55,15 @@ _check_kv_secrets() {
         if [[ "$line" =~ (password|passwd|pass|secret|token|api_key|apikey|api[-_]?secret|private[-_]?key|auth[-_]?token|access[-_]?key|secret[-_]?key|client[-_]?secret|db[-_]?password|database[-_]?password|mysql[-_]?password|admin[-_]?password)[[:space:]]*[:=][[:space:]]*(.*) ]]; then
             local key="${BASH_REMATCH[1]}"
             local val="${BASH_REMATCH[2]}"
+            # Skip when the key word is part of a larger identifier
+            # (e.g. ABLITERATION_API_KEY= is a var name reference, not a secret assignment)
+            local match_start="${line%%"$key"*}"
+            if [[ -n "$match_start" ]]; then
+                local preceding_char="${match_start: -1}"
+                if [[ "$preceding_char" =~ [A-Za-z0-9_] ]]; then
+                    continue
+                fi
+            fi
             # Strip quotes
             val="${val#\"}"
             val="${val%\"}"
