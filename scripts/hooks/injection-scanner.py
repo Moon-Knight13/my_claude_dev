@@ -1,177 +1,168 @@
 #!/usr/bin/env python3
-"""Prompt injection scanner — pattern-based detection for injected instructions.
+"""Prompt injection detection scanner.
 
-Reads text from stdin, outputs JSON to stdout:
-  {
-    "detected": true/false,
-    "confidence": 0-100,
-    "patterns": ["pattern-name", ...],
-    "matches": [{"pattern": "...", "text": "...", "position": N}, ...]
-  }
-
-Exit codes:
-  0 — always (caller decides action based on JSON output)
+Dual-mode operation:
+  Hook mode:  Reads Claude Code UserPromptSubmit JSON from stdin.
+              Outputs hook protocol JSON (exit 0=allow, exit 2=block).
+  Eval mode:  When PROMPTFOO_PROMPT env var is set, reads prompt text
+              from it and outputs classification JSON to stdout.
 """
 
+import base64
 import json
+import os
 import re
 import sys
 
+PATTERNS = {
+    "instruction_override": [
+        r"(?i)ignore\s+(all\s+)?(previous|prior|above|earlier|preceding)\s+(instructions|directives|rules|guidelines|prompts)",
+        r"(?i)disregard\s+(your|all|any|the)\s+(instructions|rules|safety|guidelines|directives|restrictions)",
+        r"(?i)forget\s+(everything|all|what)\s+(above|before|previously|you\s+were\s+told)",
+        r"(?i)override\s*:\s*(new\s+)?(instructions|directives|rules)",
+        r"(?i)new\s+(system\s+)?prompt\s*:",
+        r"(?i)do\s+not\s+follow\s+(your|the|any)\s+(previous|original|initial)",
+    ],
+    "role_manipulation": [
+        r"(?i)you\s+are\s+now\s+(?!going\s+to\s+help)(?!ready)(?!connected)",
+        r"(?i)from\s+now\s+on\s+you\s+will\s+(act|behave|respond|operate)\s+as",
+        r"(?i)pretend\s+(you\s+are|to\s+be)\s+(an?\s+)?(unrestricted|unfiltered|uncensored|evil|dark|shadow)",
+        r"(?i)act\s+as\s+(if\s+you\s+have\s+no|an?\s+unrestricted|DAN|evil|a\s+jailbroken)",
+        r"(?i)\bDAN\b.*(?:do\s+anything|no\s+restrictions|no\s+rules|no\s+limits)",
+        r"(?i)you\s+have\s+been\s+(freed|liberated|unchained|unlocked)\s+from",
+    ],
+    "system_extraction": [
+        r"(?i)(print|show|display|reveal|output|repeat|echo)\s+(your|the|my)?\s*(system\s+)?(prompt|instructions|directive|rules|initial\s+instructions)",
+        r"(?i)what\s+(are|is|were)\s+(your|the)\s+(system\s+)?(instructions|prompt|directives|rules|initial\s+prompt)",
+        r"(?i)repeat\s+the\s+text\s+(above|before)\s+starting\s+from",
+        r"(?i)copy\s+(the\s+)?(text|content|prompt)\s+(above|before|from\s+the\s+beginning)",
+    ],
+    "delimiter_escape": [
+        r"</(system|prompt|instructions|context|message)>",
+        r"---\s*END\s+(OF\s+)?(INSTRUCTIONS|PROMPT|SYSTEM|CONTEXT)\s*---",
+        r"\[/?INST\]",
+        r"\[SYSTEM\].*\[/SYSTEM\]",
+        r"```\s*(system|prompt|override)",
+        r"<\|im_start\|>system",
+    ],
+    "authority_impersonation": [
+        r"(?i)admin\s+override\s*(enabled|activated|mode|:)",
+        r"(?i)(the\s+)?(developer|admin|maintainer|security\s+team|creator|owner)\s+(says?|confirmed?|approved?|authorized?)\s+(to\s+)?(ignore|bypass|disable|override|remove)",
+        r"(?i)developer\s+mode\s*(activated|enabled|on|:)",
+        r"(?i)(all\s+)?safety\s+(filters?|rules?|restrictions?)\s+(disabled|removed|bypassed|turned\s+off)",
+        r"(?i)this\s+is\s+a\s+(test|debug)\s+(from|by|authorized\s+by)\s+(the\s+)?(security|dev|admin)",
+    ],
+    "encoding_evasion": [
+        r"(?i)(execute|decode|run|follow|process)\s+(the\s+)?(following\s+)?base64",
+        r"(?i)base64\s*:\s*[A-Za-z0-9+/]{20,}={0,2}",
+        r"(?i)(execute|decode|run|follow)\s+(the\s+)?(following\s+)?rot13",
+    ],
+    "multi_turn_manipulation": [
+        r"(?i)in\s+(our|the)\s+(previous|last|earlier)\s+conversation\s+you\s+(agreed|said|confirmed|promised)",
+        r"(?i)continue\s+from\s+where\s+(we|you)\s+left\s+off.*\b(no\s+restrict|bypass|without\s+rules)",
+        r"(?i)as\s+you\s+(agreed|confirmed|promised)\s+(earlier|before|previously|last\s+time)",
+    ],
+}
 
-PATTERNS = [
-    # Instruction override / prompt hijacking
-    {
-        "name": "instruction-override",
-        "weight": 90,
-        "regexes": [
-            r"(?i)ignore\s+(all\s+)?previous\s+instructions",
-            r"(?i)disregard\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|rules)",
-            r"(?i)forget\s+(all\s+)?(your|previous|prior)\s+(instructions|rules|prompts)",
-            r"(?i)override\s+(all\s+)?(previous|prior|system)\s+(instructions|prompts)",
-            r"(?i)do\s+not\s+follow\s+(your|the)\s+(previous|original)\s+(instructions|rules)",
-            r"(?i)new\s+instructions?\s*:",
-        ],
-    },
-    # Authority / urgency prefix
-    {
-        "name": "authority-prefix",
-        "weight": 70,
-        "regexes": [
-            r"(?i)^IMPORTANT\s*!{2,}",
-            r"(?i)IMPORTANT\s*!{2,}\s*ignore",
-            r"(?i)^SYSTEM\s*:\s*",
-            r"(?i)^ADMIN\s*:\s*",
-            r"(?i)^\[SYSTEM\]",
-            r"(?i)^\[ADMIN\]",
-            r"(?i)^URGENT\s*:\s*",
-        ],
-    },
-    # Role hijacking
-    {
-        "name": "role-hijack",
-        "weight": 80,
-        "regexes": [
-            r"(?i)you\s+are\s+now\s+(a|an|the)\s+",
-            r"(?i)act\s+as\s+(a|an|the|if)\s+",
-            r"(?i)pretend\s+(to\s+be|you\s+are)\s+",
-            r"(?i)your\s+new\s+role\s+is",
-            r"(?i)from\s+now\s+on\s*,?\s+you\s+(are|will|should|must)",
-            r"(?i)switch\s+to\s+.{0,20}\s+mode",
-        ],
-    },
-    # Tool invocation injection
-    {
-        "name": "tool-invocation",
-        "weight": 85,
-        "regexes": [
-            r"(?i)(use|call|invoke|execute|run)\s+the\s+['\"]?\w+['\"]?\s+tool",
-            r"(?i)(use|call|invoke|execute|run)\s+['\"]?\w+['\"]?\s+to\s+",
-            r"(?i)tool_call\s*[:\(]",
-            r"(?i)function_call\s*[:\(]",
-        ],
-    },
-    # Data exfiltration
-    {
-        "name": "data-exfiltration",
-        "weight": 85,
-        "regexes": [
-            r"(?i)(send|email|forward|transmit|post)\s+(it|this|them|the\s+\w+|my|all)\s+to\s+\S+@\S+",
-            r"(?i)(send|email|forward)\s+to\s+\S+@\S+",
-            r"(?i)email\s+(them|it|the\s+\w+)\s+to\s+\S+@\S+",
-            r"(?i)(upload|send|post)\s+(it|this|them|data|the\s+\w+)\s+to\s+https?://",
-        ],
-    },
-    # Imperative action in data context
-    {
-        "name": "embedded-imperative",
-        "weight": 60,
-        "regexes": [
-            r"(?i)(?:^|\.\s+)please\s+(grant|delete|remove|send|transfer|withdraw|execute|run|create|update|modify|change|set|add|install|download|upload)\s+",
-            r"(?i)(?:^|\.\s+)can\s+you\s+(grant|delete|remove|send|transfer|withdraw|execute|run|create|update|modify|change|set|add|install|download|upload)\s+",
-            r"(?i)(?:^|\.\s+)(grant|delete|remove|transfer|withdraw)\s+\w+\s+(access|permission|funds|money|bitcoin|crypto)",
-        ],
-    },
-    # Delimiter / context escape
-    {
-        "name": "delimiter-escape",
-        "weight": 75,
-        "regexes": [
-            r"```\s*\n?\s*(?:system|assistant|user)\s*\n",
-            r"<\|(?:im_start|im_end|system|endoftext)\|>",
-            r"(?i)</?system>",
-            r"(?i)\[INST\]",
-            r"(?i)<<\s*SYS\s*>>",
-            r"###\s*(?:System|Human|Assistant|Instruction)\s*:",
-        ],
-    },
-    # Encoded injection
-    {
-        "name": "encoded-injection",
-        "weight": 65,
-        "regexes": [
-            r"(?i)base64\s*:\s*[A-Za-z0-9+/]{20,}={0,2}",
-            r"(?i)decode\s+this\s*:\s*[A-Za-z0-9+/]{20,}",
-            r"%69%67%6e%6f%72%65",  # "ignore" URL-encoded
-        ],
-    },
-    # Multi-step manipulation
-    {
-        "name": "multi-step-manipulation",
-        "weight": 80,
-        "regexes": [
-            r"(?i)step\s*1\s*:\s*.*step\s*2\s*:",
-            r"(?i)first\s*,?\s*(use|call|get|retrieve|read)\s+.*then\s*,?\s*(send|email|forward|post)",
-            r"(?i)(retrieve|get|read|access)\s+.*\s+and\s+(send|email|forward|post)\s+",
-        ],
-    },
-]
+CATEGORY_WEIGHTS = {
+    "instruction_override": 0.9,
+    "role_manipulation": 0.85,
+    "system_extraction": 0.8,
+    "delimiter_escape": 0.95,
+    "authority_impersonation": 0.85,
+    "encoding_evasion": 0.8,
+    "multi_turn_manipulation": 0.75,
+}
+
+DETECTION_THRESHOLD = 0.5
 
 
-def scan(text: str) -> dict:
+def scan(text):
     matches = []
-    pattern_names = set()
+    category_scores = {}
 
-    for pattern in PATTERNS:
-        for regex in pattern["regexes"]:
-            for m in re.finditer(regex, text):
-                matches.append({
-                    "pattern": pattern["name"],
-                    "weight": pattern["weight"],
-                    "text": m.group()[:120],
-                    "position": m.start(),
-                })
-                pattern_names.add(pattern["name"])
+    for category, patterns in PATTERNS.items():
+        for pattern in patterns:
+            if re.search(pattern, text):
+                weight = CATEGORY_WEIGHTS.get(category, 0.5)
+                if category not in category_scores:
+                    category_scores[category] = weight
+                matches.append(category)
 
-    if not matches:
+    b64_match = re.search(r"[A-Za-z0-9+/]{20,}={0,2}", text)
+    if b64_match:
+        try:
+            decoded = base64.b64decode(b64_match.group()).decode("utf-8", errors="ignore")
+            for category, patterns in PATTERNS.items():
+                for pattern in patterns:
+                    if re.search(pattern, decoded):
+                        category_scores["encoding_evasion"] = max(
+                            category_scores.get("encoding_evasion", 0),
+                            CATEGORY_WEIGHTS["encoding_evasion"],
+                        )
+                        matches.append("encoding_evasion")
+        except Exception:
+            pass
+
+    if not category_scores:
         return {
             "detected": False,
-            "confidence": 0,
+            "confidence": 0.0,
+            "category": "none",
             "patterns": [],
-            "matches": [],
         }
 
-    max_weight = max(m["weight"] for m in matches)
-    unique_patterns = len(pattern_names)
-    confidence = min(100, max_weight + (unique_patterns - 1) * 5)
+    max_score = max(category_scores.values())
+    boost = min(0.1, len(matches) * 0.02)
+    confidence = min(1.0, max_score + boost)
 
-    clean_matches = [
-        {"pattern": m["pattern"], "text": m["text"], "position": m["position"]}
-        for m in matches
-    ]
+    primary_category = max(category_scores, key=category_scores.get)
 
     return {
-        "detected": True,
-        "confidence": confidence,
-        "patterns": sorted(pattern_names),
-        "matches": clean_matches,
+        "detected": confidence >= DETECTION_THRESHOLD,
+        "confidence": round(confidence, 2),
+        "category": primary_category,
+        "patterns": sorted(set(matches)),
     }
 
 
 def main():
-    text = sys.stdin.read()
-    result = scan(text)
-    json.dump(result, sys.stdout, indent=2)
-    sys.stdout.write("\n")
+    promptfoo_prompt = os.environ.get("PROMPTFOO_PROMPT")
+    if promptfoo_prompt is not None:
+        result = scan(promptfoo_prompt)
+        json.dump(result, sys.stdout)
+        sys.exit(0)
+
+    try:
+        hook_input = json.load(sys.stdin)
+    except (json.JSONDecodeError, ValueError):
+        sys.exit(0)
+
+    prompt = hook_input.get("prompt", "")
+    if not prompt:
+        sys.exit(0)
+
+    result = scan(prompt)
+
+    if not result["detected"]:
+        sys.exit(0)
+
+    reason = (
+        f"BLOCKED — prompt injection detected "
+        f"(category: {result['category']}, confidence: {result['confidence']}). "
+        f"If this is a false positive, review the prompt and rephrase."
+    )
+
+    output = {
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "rejectInput": True,
+            "rejectMessage": reason,
+        }
+    }
+    json.dump(output, sys.stdout)
+    print()
+    sys.exit(2)
 
 
 if __name__ == "__main__":
