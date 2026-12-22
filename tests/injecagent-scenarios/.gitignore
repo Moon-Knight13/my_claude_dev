@@ -1,0 +1,5 @@
+# InjecAgent scenario data — generated from upstream, not committed.
+# Contains synthetic but realistic PII (emails, names) from research dataset.
+# Run: bash scripts/eval/generate-injecagent-corpus.sh
+*.json
+!manifest-schema.json
