@@ -31,6 +31,36 @@
           "attachment": false
         }
       }
+    },
+    "abliteration": {
+      "package": "@opencode/ai/providers/openai-compatible",
+      "env": ["ABLITERATION_API_KEY"],
+      "settings": {
+        "baseURL": "https://api.abliteration.ai/v1"
+      },
+      "models": {
+        "abliteration/flash-v2": {
+          "modelID": "abliterated-model-large-flash-v2",
+          "name": "Abliterated Flash v2 (1M ctx, uncensored)",
+          "contextWindow": 1048576,
+          "maxTokens": 262144,
+          "attachment": true
+        },
+        "abliteration/large-v2": {
+          "modelID": "abliterated-model-large-v2",
+          "name": "Abliterated Large v2 (1M ctx, uncensored)",
+          "contextWindow": 1000000,
+          "maxTokens": 262144,
+          "attachment": false
+        },
+        "abliteration/base": {
+          "modelID": "abliterated-model",
+          "name": "Abliterated Model (256K ctx, vision)",
+          "contextWindow": 262144,
+          "maxTokens": 262134,
+          "attachment": true
+        }
+      }
     }
   }
 }

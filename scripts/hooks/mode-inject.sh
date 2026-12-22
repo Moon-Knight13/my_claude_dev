@@ -41,7 +41,10 @@ if [[ -n "$SESSION_ID" && ! -f "$OVERRIDE_DIR/$SESSION_ID" ]]; then
     HOOK_INPUT="$(cat)"
     PROMPT="$(printf '%s' "$HOOK_INPUT" | jq -r '.prompt // empty' 2>/dev/null)" || true
     if [[ -n "$PROMPT" ]]; then
-        REQUESTED_MODE="$(printf '%s' "$PROMPT" | sed -n 's/^MODE:[[:space:]]*\([a-z][a-z0-9_-]*\).*/\1/p' | head -1)"
+        # Strip NOSECRET: prefix if present (secret-scan.sh bypass leaves it in raw prompt)
+        _CLEAN="${PROMPT#NOSECRET:}"
+        _CLEAN="${_CLEAN#"${_CLEAN%%[![:space:]]*}"}"
+        REQUESTED_MODE="$(printf '%s' "$_CLEAN" | sed -n 's/^MODE:[[:space:]]*\([a-z][a-z0-9_-]*\).*/\1/p' | head -1)"
         if [[ -n "$REQUESTED_MODE" ]]; then
             # Validate: mode directory must exist and not be a meta-mode
             if [[ -d "$MODES_DIR/$REQUESTED_MODE" \
