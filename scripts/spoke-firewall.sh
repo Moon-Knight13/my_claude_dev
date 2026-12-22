@@ -21,6 +21,11 @@ SPOKE_VARS=(
     OUTLINE_HOST
 )
 
+# API services that need egress (always allowed when key is configured).
+API_HOSTS=()
+[[ -n "${ABLITERATION_API_KEY:-}" ]] && API_HOSTS+=("api.abliteration.ai")
+[[ -n "${RUNPOD_API_KEY:-}" ]]      && API_HOSTS+=("api.runpod.io")
+
 added=0
 for var in "${SPOKE_VARS[@]}"; do
     host="${!var:-}"
@@ -49,4 +54,16 @@ for var in "${SPOKE_VARS[@]}"; do
     fi
 done
 
-echo "spoke-firewall: $added spoke IPs added to allowed-domains"
+for api_host in "${API_HOSTS[@]}"; do
+    resolved=$(dig +short A "$api_host" 2>/dev/null | grep -E '^[0-9]+\.' | head -1)
+    if [[ -n "$resolved" ]]; then
+        if ipset add -exist allowed-domains "$resolved" 2>/dev/null; then
+            echo "Allowed API: $api_host=$resolved"
+            ((added++))
+        fi
+    else
+        echo "WARNING: $api_host — cannot resolve, skipping"
+    fi
+done
+
+echo "spoke-firewall: $added entries added to allowed-domains"

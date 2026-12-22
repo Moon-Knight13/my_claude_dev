@@ -284,19 +284,62 @@ run_spoke() {
     echo ""
 }
 
+# ── Failover Providers ───────────────────────────────────────────────────────
+run_failover() {
+    echo "Failover Providers"
+    echo "------------------"
+
+    # Abliteration.ai
+    if [[ -n "${ABLITERATION_API_KEY:-}" ]]; then
+        credits_json="$(curl -sS --max-time 5 "https://api.abliteration.ai/v1/credits" \
+            -H "Authorization: Bearer $ABLITERATION_API_KEY" 2>/dev/null || echo "")"
+        if [[ -n "$credits_json" ]] && echo "$credits_json" | python3 -Ic 'import json,sys;json.load(sys.stdin)["data"]' >/dev/null 2>&1; then
+            remaining="$(echo "$credits_json" | python3 -I -c "
+import json,sys
+d=json.load(sys.stdin)['data']
+print(f\"{d['total_credits']-d['total_usage']:.2f}\")
+")"
+            if (( $(echo "$remaining < 1" | bc -l 2>/dev/null || echo 0) )); then
+                warn "Abliteration.ai" "Low credits: \$$remaining remaining"
+            else
+                ok "Abliteration.ai (credits: \$$remaining)"
+            fi
+        else
+            fail "Abliteration.ai" "API unreachable or key invalid"
+        fi
+    else
+        warn "Abliteration.ai" "ABLITERATION_API_KEY not set in .env"
+    fi
+
+    # Local Ollama
+    if [[ "${LOCAL_MODEL_ENABLED:-false}" == "true" ]]; then
+        endpoint="${LOCAL_MODEL_ENDPOINT:-http://localhost:8100}"
+        if curl -sS --max-time 3 "$endpoint/v1/models" >/dev/null 2>&1; then
+            ok "Local model ($endpoint)"
+        else
+            warn "Local model" "Endpoint $endpoint unreachable"
+        fi
+    else
+        warn "Local model" "LOCAL_MODEL_ENABLED=false"
+    fi
+
+    echo ""
+}
+
 # ── Run sections ─────────────────────────────────────────────────────────────
 echo "Platform Health Check"
 echo "====================="
 echo ""
 
 case "$SECTION" in
-    all)     run_docker; run_mcp; run_deps; run_ci; run_spoke ;;
-    docker)  run_docker ;;
-    mcp)     run_mcp ;;
-    deps)    run_deps ;;
-    ci)      run_ci ;;
-    spoke)   run_spoke ;;
-    *)       echo "Unknown section: $SECTION"; echo "Available: docker, mcp, deps, ci, spoke, all"; exit 2 ;;
+    all)      run_docker; run_mcp; run_deps; run_ci; run_spoke; run_failover ;;
+    docker)   run_docker ;;
+    mcp)      run_mcp ;;
+    deps)     run_deps ;;
+    ci)       run_ci ;;
+    spoke)    run_spoke ;;
+    failover) run_failover ;;
+    *)        echo "Unknown section: $SECTION"; echo "Available: docker, mcp, deps, ci, spoke, failover, all"; exit 2 ;;
 esac
 
 echo "Health: ${PASS} ok, ${FAIL} failed, ${WARN} warnings"
