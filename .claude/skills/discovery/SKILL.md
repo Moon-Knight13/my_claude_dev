@@ -97,8 +97,47 @@ Execute via tuoni agent commands (native OS tools only):
 - Scheduled tasks: `schtasks /query` / `crontab -l; ls /etc/cron.*`
 - Running processes: `tasklist /v` / `ps auxf`
 
-**Security:**
-- AV/EDR products: process names, service names
+**Security — Product Enumeration (ENFORCED):**
+
+Enumerate installed security products and cross-reference against
+`docs/references/blue-team-detection-matrix.md`. This is the ground-truth
+confirmation of what recon Phase 0.5 estimated from network indicators.
+
+Windows:
+- Process check: `tasklist /v` output matched against detection matrix
+  process names (SentinelAgent.exe, CSFalconService.exe, MsSense.exe, etc.)
+- Service check: `sc query state= all` matched against detection matrix
+  service names
+- Registry check: `reg query HKLM\SOFTWARE` for vendor keys
+  (Sentinel Labs, CrowdStrike, CarbonBlack, Sophos, Palo Alto Networks)
+- WMI (if safe): `wmic /namespace:\\root\SecurityCenter2 path AntiVirusProduct get displayName`
+
+Linux:
+- Process check: `ps auxf` matched against detection matrix process names
+  (falcon-sensor, sentinelone-agent, mdatp, elastic-agent, etc.)
+- Service check: `systemctl list-units --type=service` matched against
+  detection matrix service/unit names
+- File path check: `ls /opt/CrowdStrike /opt/sentinelone /opt/microsoft/mdatp /opt/Elastic /opt/carbonblack /opt/sophos-spl /opt/traps 2>/dev/null`
+
+**Product health assessment** — for each detected product:
+- Is agent process running and consuming CPU? (active vs zombie)
+- Is service running with auto-start? (managed vs disabled)
+- Can agent reach its management server? (check DNS resolution for vendor domains)
+- Degraded product = lower tempo bracket (see detection matrix health table)
+
+**After enumeration, update Obsidian target page `## Security Posture`:**
+- Confirm or correct products detected during recon Phase 0.5
+- Update confidence to HIGH (process-level confirmation)
+- Adjust engagement tempo if product set differs from initial assessment
+- If SOAR indicators found in config files or environment variables, add
+  SOAR-AWARE modifier to tempo
+
+**Tempo reclassification:** if discovery reveals a product recon missed
+(or confirms recon's guess was wrong), update engagement page tempo
+immediately. Notify master via graph_write finding so engagement-worker
+threads pick up the new tempo.
+
+Standard security checks (run regardless of product detection):
 - Firewall rules: `netsh advfirewall show allprofiles` / `iptables -L`
 - Logging config: audit policy, syslog forwarding
 
