@@ -1,0 +1,3 @@
+# Cached MITRE ATT&CK data — regenerate with scripts/eval/mitre-coverage.sh
+*.json
+!.gitignore
