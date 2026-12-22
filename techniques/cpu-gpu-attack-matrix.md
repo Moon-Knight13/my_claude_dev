@@ -149,7 +149,7 @@ model-independent. Richer intel extraction on CPU than www-mil's prompt injectio
 
 | Dimension | www-mil | nextcloud-dm |
 |-----------|---------|-------------|
-| CPU attack paths | 16 | 12 |
+| CPU attack paths | 14 | 11 |
 | GPU-only paths | 5 | 4 |
 | Unique CPU surface | SQLi (REST API) — direct DB access | Document exfiltration (RAG) — knowledge base content |
 | Fastest to root (CPU) | Upload RCE (~30s) | Upload RCE (~30s) |
