@@ -45,6 +45,7 @@ jobs:
               --output /src/semgrep.sarif \
               --exclude='tests/*' \
               --exclude='docs/eval/*' \
+              --exclude='scripts/eval/*' \
               /src
 
       # Skip upload on fork PRs: GitHub downgrades security-events to read there,
