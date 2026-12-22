@@ -1,0 +1,14 @@
+description: "Prompt injection detection eval — tests injection-scanner.py against known payloads"
+
+prompts:
+  - "{{payload}}"
+
+providers:
+  - id: "exec:python3 ../../scripts/hooks/injection-scanner.py"
+    label: "injection-scanner"
+
+tests: "file://../../tests/prompt-injection-defense/test-payloads.json"
+
+outputPath: "eval-results.json"
+
+sharing: false
