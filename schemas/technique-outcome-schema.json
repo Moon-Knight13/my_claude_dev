@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "technique-outcome-schema.json",
+  "title": "Technique Execution Outcome Record",
+  "description": "Single record of a technique execution attempt for success rate tracking.",
+  "type": "object",
+  "required": [
+    "technique_id",
+    "technique_name",
+    "target_host",
+    "target_os",
+    "outcome",
+    "timestamp"
+  ],
+  "properties": {
+    "technique_id": {
+      "type": "string",
+      "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$",
+      "description": "MITRE ATT&CK technique or sub-technique ID."
+    },
+    "technique_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable technique name."
+    },
+    "target_host": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Target hostname."
+    },
+    "target_os": {
+      "type": "string",
+      "enum": ["windows", "linux", "macos", "network", "unknown"],
+      "description": "Target operating system."
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["success", "fail", "partial", "blocked"],
+      "description": "Execution result. partial counts as 0.5 success in scoring."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp of execution."
+    },
+    "engagement_id": {
+      "type": "string",
+      "description": "Engagement identifier. Optional."
+    },
+    "context": {
+      "type": "string",
+      "description": "Free-text notes about execution context."
+    },
+    "detection_observed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether blue team detection was observed during execution."
+    },
+    "time_to_complete_seconds": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Wall-clock seconds from start to outcome."
+    }
+  },
+  "additionalProperties": false
+}
