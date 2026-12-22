@@ -112,10 +112,15 @@ tags = ["pii", "phone"]
 # NOTE: no global `paths` allowlist on purpose. A global path entry disables
 # EVERY rule (secrets included) for that file. Files like README.md are instead
 # allowlisted per-rule on the PII rules above, so secret detection stays active.
+# Exception: tests/honeytoken-detection/ contains intentional fake AKIA keys as
+# test fixtures — built-in AWS rules can only be suppressed via global paths.
 [allowlist]
 description = "Global allowlist for known non-secret test strings"
 regexes = [
   '''example[_-]?token''',
   '''dummy[_-]?secret''',
   '''your[-_]?api[-_]?key''',
+]
+paths = [
+  '''tests/honeytoken-detection/''',
 ]

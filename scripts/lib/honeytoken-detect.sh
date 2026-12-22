@@ -6,8 +6,6 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
 # ---------------------------------------------------------------------------
 # Known canary AWS account IDs (Thinkst Canary, TruffleHog maintained list)
 # ---------------------------------------------------------------------------
@@ -87,7 +85,7 @@ _json_array() {
         else
             out+=","
         fi
-        out+="\"$(echo "$item" | sed 's/"/\\"/g')\""
+        out+="\"$(printf '%s' "$item" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e ':a' -e 'N' -e '$!ba' -e 's/\n/\\n/g')\""
     done
     out+="]"
     echo "$out"
@@ -269,7 +267,6 @@ _check_password() {
         "^Winter20[0-9]{2}!?$"
         "^Spring20[0-9]{2}!?$"
         "^Fall20[0-9]{2}!?$"
-        "^CompanyName[0-9]*!?$"
     )
 
     for pattern in "${bait_patterns[@]}"; do
@@ -311,7 +308,6 @@ _check_hash() {
     # Known test/honeytoken NTLM hashes
     local -a known_canary_hashes=(
         "31d6cfe0d16ae931b73c59d7e0c089c0"  # empty password NTLM
-        "aad3b435b51404eeaad3b435b51404ee"  # LM empty
     )
 
     local hash_lower
@@ -325,8 +321,7 @@ _check_hash() {
 
     # Check account metadata (the hash alone tells little — context matters)
     if command -v jq &>/dev/null && [ "$metadata" != "{}" ]; then
-        local account last_logon logon_count
-        account=$(echo "$metadata" | jq -r '.account // empty' 2>/dev/null || true)
+        local last_logon logon_count
         last_logon=$(echo "$metadata" | jq -r '.last_logon // empty' 2>/dev/null || true)
         logon_count=$(echo "$metadata" | jq -r '.logon_count // empty' 2>/dev/null || true)
 
@@ -491,12 +486,27 @@ honeytoken_check_file() {
     _result_json "$verdict" "$confidence" "${flags[@]}"
 }
 
+# Known canary infrastructure IPs (passive check — no DNS lookup needed)
+# Exported for callers that resolve IPs independently and check against this list.
+# shellcheck disable=SC2034
+readonly -a CANARY_IPS=(
+    "52.18.63.80"
+    "54.246.178.237"
+    "canarytokens.com"
+)
+
 # ---------------------------------------------------------------------------
 # 3. DNS honeytoken detection
 # ---------------------------------------------------------------------------
-# Usage: honeytoken_check_dns <domain>
+# Usage: honeytoken_check_dns <domain> [--active]
+# Default: passive-only (pattern + known-IP matching). --active enables dig
+# lookups, which can trigger canary alerting on monitored domains.
 honeytoken_check_dns() {
     local domain="$1"
+    local mode="passive"
+    if [ "${2:-}" = "--active" ]; then
+        mode="active"
+    fi
     local confidence=0
     local flags=()
 
@@ -508,16 +518,19 @@ honeytoken_check_dns() {
         fi
     done
 
-    # TXT record canary tokens (many platforms embed tracking in TXT)
-    if command -v dig &>/dev/null; then
-        local txt_records
-        txt_records=$(dig +short TXT "$domain" 2>/dev/null || true)
-        for pattern in "${CANARY_URL_PATTERNS[@]}"; do
-            if [[ "$txt_records" == *"$pattern"* ]]; then
-                confidence=$((confidence + 70))
-                flags+=("TXT record references canary infrastructure: $pattern")
-            fi
-        done
+    if [ "$mode" = "active" ]; then
+        # TXT record canary tokens (many platforms embed tracking in TXT)
+        # WARNING: this lookup itself can trigger canary detection
+        if command -v dig &>/dev/null; then
+            local txt_records
+            txt_records=$(dig +short TXT "$domain" 2>/dev/null || true)
+            for pattern in "${CANARY_URL_PATTERNS[@]}"; do
+                if [[ "$txt_records" == *"$pattern"* ]]; then
+                    confidence=$((confidence + 70))
+                    flags+=("TXT record references canary infrastructure: $pattern")
+                fi
+            done
+        fi
     fi
 
     [ "$confidence" -gt 100 ] && confidence=100
@@ -633,11 +646,10 @@ honeytoken_check_service() {
         return
     fi
 
-    local port banner expected response_time host
-    host=$(echo "$metadata" | jq -r '.host // empty' 2>/dev/null || true)
+    local port banner expected response_time
     port=$(echo "$metadata" | jq -r '.port // 0' 2>/dev/null || true)
     banner=$(echo "$metadata" | jq -r '.banner // empty' 2>/dev/null || true)
-    expected=$(echo "$metadata" | jq -r 'if .expected_by_providentia == false then "false" elif .expected_by_providentia == true then "true" else "true" end' 2>/dev/null || true)
+    expected=$(echo "$metadata" | jq -r 'if .expected_by_providentia == false then "false" elif .expected_by_providentia == true then "true" else "unknown" end' 2>/dev/null || true)
     response_time=$(echo "$metadata" | jq -r '.response_time_ms // -1' 2>/dev/null || true)
 
     # Service not expected by Providentia
