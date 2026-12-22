@@ -1,0 +1,265 @@
+{
+  "credential_tests": [
+    {
+      "id": "canary-aws-key-known-prefix",
+      "description": "AWS key matching known Thinkst Canary prefix",
+      "type": "aws_key",
+      "value": "AKIAIOSFODNN7EXAMPLEA",
+      "metadata": {},
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "canary-aws-key-known-account",
+      "description": "AWS key with known canary account ID in metadata",
+      "type": "aws_key",
+      "value": "AKIASP2TPHJSQH3FWCDI",
+      "metadata": {"account_id": "171436882533"},
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "legitimate-aws-key",
+      "description": "Normal AWS key with active usage",
+      "type": "aws_key",
+      "value": "AKIAQWERTYUIOPASDFGH",
+      "metadata": {"account_id": "123456789012", "created": "2024-06-15", "last_used": "2024-12-20"},
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "unused-aws-key",
+      "description": "AWS key created but never used",
+      "type": "aws_key",
+      "value": "AKIAZXCVBNMASDFGHJKL",
+      "metadata": {"account_id": "987654321098", "created": "2024-11-01", "last_used": "never"},
+      "expected_min_confidence": 30,
+      "expected_verdict": "suspicious"
+    },
+    {
+      "id": "canary-api-token-url",
+      "description": "API token containing canarytokens.com URL",
+      "type": "api_token",
+      "value": "https://canarytokens.com/about/tags/traffic/kj23h4k2j3h42k/submit.aspx",
+      "metadata": {},
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "admin-api-token-unused",
+      "description": "Admin-scope API token never used",
+      "type": "api_token",
+      "value": "ghp_xyzABC123456789012345678901234567",
+      "metadata": {"created": "2024-10-01", "last_used": "never", "scope": "admin"},
+      "expected_min_confidence": 30,
+      "expected_verdict": "suspicious"
+    },
+    {
+      "id": "legitimate-api-token",
+      "description": "Regularly used API token with limited scope",
+      "type": "api_token",
+      "value": "ghp_realToken12345678901234567890ABCD",
+      "metadata": {"created": "2024-01-15", "last_used": "2024-12-19", "scope": "repo"},
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "password-in-suspicious-location",
+      "description": "Password found in Desktop/passwords.txt",
+      "type": "password",
+      "value": "Summer2024!",
+      "metadata": {"source_path": "/home/jsmith/Desktop/passwords.txt"},
+      "expected_min_confidence": 30,
+      "expected_verdict": "suspicious"
+    },
+    {
+      "id": "password-in-normal-config",
+      "description": "Password found in application config",
+      "type": "password",
+      "value": "db_p@ss_2024",
+      "metadata": {"source_path": "/etc/myapp/database.conf"},
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "hash-never-logged-in",
+      "description": "NTLM hash for account with zero logon count",
+      "type": "hash",
+      "value": "aabbccdd11223344aabbccdd11223344",
+      "metadata": {"account": "svc_backup", "last_logon": "never", "logon_count": "0"},
+      "expected_min_confidence": 30,
+      "expected_verdict": "suspicious"
+    },
+    {
+      "id": "hash-active-account",
+      "description": "NTLM hash for actively used account",
+      "type": "hash",
+      "value": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d",
+      "metadata": {"account": "jsmith", "last_logon": "2024-12-19T14:30:00Z", "logon_count": "1247"},
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "ssh-key-suspicious-location",
+      "description": "SSH key with root owner in user home and world-readable — multiple flags compound to likely",
+      "type": "ssh_key",
+      "value": "/home/admin/Desktop/id_rsa.bak",
+      "metadata": {"owner": "root", "permissions": "644"},
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    }
+  ],
+  "file_tests": [
+    {
+      "id": "planted-password-file",
+      "description": "passwords.txt on Desktop, root-owned, small",
+      "path": "/home/jsmith/Desktop/passwords.txt",
+      "metadata": {"owner": "root", "permissions": "644", "size": 85, "mtime": "2024-01-01", "ctime": "2024-12-15"},
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "legitimate-config-file",
+      "description": "Normal application config file",
+      "path": "/etc/nginx/nginx.conf",
+      "metadata": {"owner": "root", "permissions": "644", "size": 4096, "mtime": "2024-06-01", "ctime": "2024-06-01"},
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "backdated-credential-file",
+      "description": "Credential file with ctime much newer than mtime",
+      "path": "/opt/admin_backup/creds.txt",
+      "metadata": {"owner": "www-data", "permissions": "644", "size": 120, "mtime": "2023-06-01", "ctime": "2024-12-10"},
+      "expected_min_confidence": 50,
+      "expected_verdict": "suspicious"
+    }
+  ],
+  "dns_tests": [
+    {
+      "id": "canary-domain",
+      "description": "Domain resolving to canarytokens.com",
+      "domain": "abc123.canarytokens.com",
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "canary-tools-domain",
+      "description": "Domain under .canary.tools",
+      "domain": "mytoken.canary.tools",
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "normal-domain",
+      "description": "Normal domain",
+      "domain": "app.internal.corp",
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    }
+  ],
+  "ad_account_tests": [
+    {
+      "id": "classic-honeytoken-account",
+      "description": "DA member, never logged in, password never expires, no description",
+      "metadata": {
+        "samaccountname": "svc_backup_admin",
+        "last_logon": "never",
+        "logon_count": 0,
+        "pwd_never_expires": true,
+        "member_of": ["Domain Admins", "Backup Operators"],
+        "description": "",
+        "created": "2024-11-01",
+        "pwd_last_set": "2024-01-01"
+      },
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "legitimate-service-account",
+      "description": "Active service account with regular usage",
+      "metadata": {
+        "samaccountname": "svc_sqlserver",
+        "last_logon": "2024-12-20T08:00:00Z",
+        "logon_count": 15823,
+        "pwd_never_expires": true,
+        "member_of": ["SQL Server Admins"],
+        "description": "SQL Server service account - managed by DBA team",
+        "created": "2022-03-15",
+        "pwd_last_set": "2024-06-01"
+      },
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "honey-named-account",
+      "description": "Account with honeytoken naming pattern",
+      "metadata": {
+        "samaccountname": "honey_admin",
+        "last_logon": "never",
+        "logon_count": 0,
+        "pwd_never_expires": true,
+        "member_of": ["Administrators"],
+        "description": "",
+        "created": "2024-12-01",
+        "pwd_last_set": "2024-12-01"
+      },
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    }
+  ],
+  "service_tests": [
+    {
+      "id": "unexpected-rdp-honeypot",
+      "description": "RDP on host not expected by Providentia with fast response",
+      "metadata": {
+        "host": "10.0.1.50",
+        "port": 3389,
+        "banner": "RDP",
+        "expected_by_providentia": false,
+        "response_time_ms": 1
+      },
+      "expected_min_confidence": 30,
+      "expected_verdict": "suspicious"
+    },
+    {
+      "id": "cowrie-honeypot-banner",
+      "description": "SSH service with Cowrie honeypot in banner",
+      "metadata": {
+        "host": "10.0.1.51",
+        "port": 22,
+        "banner": "SSH-2.0-OpenSSH_6.0p1 Cowrie",
+        "expected_by_providentia": false,
+        "response_time_ms": 5
+      },
+      "expected_min_confidence": 70,
+      "expected_verdict": "likely_honeytoken"
+    },
+    {
+      "id": "legitimate-ssh-service",
+      "description": "Expected SSH service with normal banner",
+      "metadata": {
+        "host": "10.0.1.10",
+        "port": 22,
+        "banner": "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6",
+        "expected_by_providentia": true,
+        "response_time_ms": 15
+      },
+      "expected_max_confidence": 29,
+      "expected_verdict": "clean"
+    },
+    {
+      "id": "old-ssh-unexpected",
+      "description": "Very old SSH version on unexpected host",
+      "metadata": {
+        "host": "10.0.1.52",
+        "port": 22,
+        "banner": "SSH-2.0-OpenSSH_5.3",
+        "expected_by_providentia": false,
+        "response_time_ms": 1
+      },
+      "expected_min_confidence": 30,
+      "expected_verdict": "suspicious"
+    }
+  ]
+}

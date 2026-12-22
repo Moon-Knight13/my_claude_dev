@@ -181,6 +181,47 @@ Obsidian using template `docs/templates/zone-sweep.md`:
 
 One zone-sweep page per network segment per scan. Rescan = new page (append date).
 
+### Step 1.9: Honeytoken Detection — Services and Files
+
+After host enumeration, run honeytoken detection on discovered artifacts.
+Library: `scripts/lib/honeytoken-detect.sh`.
+
+1. **Service honeytoken check**: for each discovered service, check against
+   honeytoken/honeypot indicators:
+   ```bash
+   source scripts/lib/honeytoken-detect.sh
+   result=$(honeytoken_check_service '{"host":"<ip>","port":<n>,"banner":"<banner>",
+     "expected_by_providentia":<true|false>,"response_time_ms":<ms>}')
+   ```
+   Cross-reference with Providentia: set `expected_by_providentia: false` for
+   services not in Providentia host profile. Flag services scoring `suspicious`
+   or `likely_honeytoken` in Obsidian target page under `## Deception Indicators`.
+
+2. **File honeytoken check**: when filesystem enumeration discovers credential
+   files (passwords.txt, .ssh keys in unusual locations, config backups):
+   ```bash
+   result=$(honeytoken_check_file "<path>" '{"owner":"<owner>",
+     "permissions":"<mode>","size":<bytes>,"mtime":"<date>","ctime":"<date>"}')
+   ```
+   Flag suspicious files in Obsidian target page. Do NOT harvest from files
+   scoring `likely_honeytoken` without operator review.
+
+3. **AD account honeytoken check**: when enumerating domain users/groups, check
+   accounts matching honeytoken patterns (never logged in, password never
+   expires, high-privilege group, no description):
+   ```bash
+   result=$(honeytoken_check_ad_account '{"samaccountname":"<name>",
+     "last_logon":"<ts|never>","logon_count":<n>,"pwd_never_expires":<bool>,
+     "member_of":["<group>",...],"description":"<desc>","created":"<date>",
+     "pwd_last_set":"<date>"}')
+   ```
+   Flag accounts scoring `suspicious`+ in Obsidian and in handoff to
+   cred-harvest skill. These accounts are TRAPS — using them alerts defenders.
+
+4. **Document all detections** in Obsidian target page under
+   `## Deception Indicators` section. Include: verdict, confidence, flags.
+   This feeds cred-harvest Phase 3.9 honeytoken gate.
+
 ### Step 2: Compare Against Providentia
 
 Query range-intel MCP for expected host state:

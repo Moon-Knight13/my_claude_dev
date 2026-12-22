@@ -171,6 +171,34 @@ ALL scanning from Kali — NEVER from hub.
 - Also: `net-recon routing_recon` + `net-recon web_fingerprint` via tuoni plugins
 - Capture: every open port, every service version string, every banner
 
+**Step 3.5: Honeypot/Honeytoken Detection on Scan Results**
+
+After service enumeration, run honeytoken detection on discovered services.
+Library: `scripts/lib/honeytoken-detect.sh`.
+
+For each service discovered in Step 3:
+```bash
+source scripts/lib/honeytoken-detect.sh
+result=$(honeytoken_check_service '{"host":"<ip>","port":<n>,"banner":"<banner>",
+  "expected_by_providentia":<true|false>,"response_time_ms":<ms>}')
+```
+
+Cross-reference with known deception platforms (Thinkst Canary, Attivo, TrapX,
+Cowrie, Kippo, Dionaea, Conpot, OpenCanary). Library checks banner strings
+automatically.
+
+For DNS records discovered during recon:
+```bash
+result=$(honeytoken_check_dns "<domain>")
+```
+
+Flag services/hosts scoring `suspicious` or `likely_honeytoken`:
+- Write to Obsidian target page `## Deception Indicators` section
+- Exclude flagged hosts from attack vector ranking in Phase 4 unless
+  operator explicitly approves
+- Honeypot hosts are HIGH VALUE intelligence — document their presence
+  and configuration as blue team capability assessment
+
 **Step 4: Cross-reference with Providentia + reclassify targets**
 - Match responding hosts against `range_targets_summary`
 - Categorize each Providentia host:

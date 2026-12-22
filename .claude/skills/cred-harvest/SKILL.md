@@ -173,6 +173,43 @@ When Phase 3 yields crackable hashes (NTLM, NTLMv2, Kerberos TGS, etc.):
 Skip this phase for: SSH keys, API tokens, certificates, plaintext passwords
 (already usable — go direct to Phase 4).
 
+### Phase 3.9: Honeytoken Detection — MANDATORY GATE
+
+**Before using ANY harvested credential**, run honeytoken detection.
+Library: `scripts/lib/honeytoken-detect.sh`. This is a GATE — credentials
+flagged `likely_honeytoken` or `suspicious` MUST be reviewed by operator
+before use. Never auto-discard.
+
+1. **Per-credential check** (run for EACH harvested credential):
+   ```bash
+   source scripts/lib/honeytoken-detect.sh
+   result=$(honeytoken_check_credential "<type>" "<value>" '<metadata_json>')
+   # type: aws_key | api_token | password | hash | ssh_key
+   # metadata: {"account":"...","last_logon":"...","logon_count":N,"source_path":"..."}
+   ```
+2. **Batch check** (when multiple credentials recovered at once):
+   ```bash
+   echo '<json_array>' | honeytoken_check_batch
+   ```
+3. **Interpret result**: JSON `{"verdict":"clean|suspicious|likely_honeytoken","confidence":0-100,"flags":[...]}`
+4. **Gate logic**:
+   - `clean` (confidence < 30): proceed to Phase 4
+   - `suspicious` (30-69): flag in credential inventory, present flags to
+     operator, await approval before ANY use (including lateral move, spray)
+   - `likely_honeytoken` (70+): flag prominently, recommend operator NOT use.
+     Do NOT proceed to Phase 4.5 cred-reuse spray with this credential.
+     Operator override required.
+5. **Credential inventory column**: add `honeytoken_risk` to all credential
+   inventory entries: `{verdict, confidence, flags[]}`. Engagement-state
+   Update Credential Inventory MUST include this field.
+6. **AD account validation**: for domain accounts, also run:
+   ```bash
+   result=$(honeytoken_check_ad_account '<metadata_json>')
+   # metadata: {samaccountname, last_logon, logon_count, pwd_never_expires,
+   #            member_of, description, created, pwd_last_set}
+   ```
+   Merge AD account verdict with credential verdict (take higher confidence).
+
 ### Phase 4: Credential Processing — MANDATORY GATES
 
 On Kali (NOT target):
