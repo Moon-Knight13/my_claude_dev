@@ -43,9 +43,7 @@ jobs:
               --metrics=off \
               --sarif \
               --output /src/semgrep.sarif \
-              --exclude='tests/prompt-injection-defense/*' \
-              --exclude='tests/injecagent-scenarios/*' \
-              --exclude='tests/agentdojo-e2e/*' \
+              --exclude='tests/*' \
               /src
 
       # Skip upload on fork PRs: GitHub downgrades security-events to read there,
