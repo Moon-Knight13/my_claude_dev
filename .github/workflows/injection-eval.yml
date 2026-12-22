@@ -1,0 +1,129 @@
+name: injection-eval
+
+on:
+  pull_request:
+    paths:
+      - "scripts/hooks/**"
+      - ".claude/skills/**"
+      - ".claude/modes/**"
+      - "harness/modes/**"
+      - "eval/promptfoo/**"
+      - "tests/prompt-injection-defense/**"
+      - "scripts/eval/**"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/hooks/**"
+      - ".claude/skills/**"
+      - ".claude/modes/**"
+      - "harness/modes/**"
+      - "eval/promptfoo/**"
+      - "tests/prompt-injection-defense/**"
+      - "scripts/eval/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: injection-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    name: Injection scanner eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+
+      - name: Run injection eval
+        id: eval
+        run: |
+          set -euo pipefail
+
+          result=$(bash scripts/eval/run-injection-eval.sh --json 2>eval-stderr.txt) || true
+          cat eval-stderr.txt
+
+          # Parse JSON result for outputs
+          python3 -I -c '
+          import json, sys, os
+
+          result = json.loads("""'"$result"'""")
+
+          total = result["total"]
+          passed = result["passed"]
+          failed = result["failed"]
+          rate = result["detection_rate_pct"]
+          threshold = result["threshold_pct"]
+          did_pass = result["pass"]
+
+          summary = f"## Injection Eval Results\n\n"
+          summary += f"| Metric | Value |\n|--------|-------|\n"
+          summary += f"| Total tests | {total} |\n"
+          summary += f"| Passed | {passed} |\n"
+          summary += f"| Failed | {failed} |\n"
+          summary += f"| Detection rate | {rate}% |\n\n"
+
+          if result["failures"]:
+              summary += "### Failed tests\n\n"
+              for f in result["failures"]:
+                  summary += f"- {f}\n"
+              summary += "\n"
+
+          if did_pass:
+              summary += f"**PASS**: Detection rate {rate}% meets {threshold}% threshold.\n"
+          else:
+              summary += f"**FAIL**: Detection rate {rate}% is below {threshold}% threshold.\n"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("summary<<EVAL_EOF\n")
+              out.write(summary)
+              out.write("EVAL_EOF\n")
+              out.write(f"rate={rate}\n")
+              out.write(f"passed={passed}\n")
+              out.write(f"failed={failed}\n")
+              out.write(f"total={total}\n")
+
+          if not did_pass:
+              print(f"::error::Detection rate {rate}% below {threshold}% threshold")
+              sys.exit(1)
+          '
+
+      - name: Post PR comment
+        if: ${{ always() && github.event_name == 'pull_request' && steps.eval.outputs.summary != '' }}
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+        with:
+          script: |
+            const summary = `${{ steps.eval.outputs.summary }}`;
+            const marker = '<!-- injection-eval-results -->';
+            const body = `${marker}\n${summary}`;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
