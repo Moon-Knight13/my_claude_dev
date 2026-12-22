@@ -200,6 +200,56 @@ ALL scanning from Kali — NEVER from hub.
 **Re-run after lateral movement** opens new network segments — from new
 foothold, not Kali. New hosts get same treatment: scan once, write to Obsidian.
 
+### Phase 0.5: Security Product Detection
+
+**Run immediately after Phase 0 reachability, before Phase 1 research.**
+Identifies defensive products on target infrastructure to set engagement tempo
+and inform all subsequent OPSEC decisions.
+
+**Reference:** `docs/references/blue-team-detection-matrix.md` — product
+fingerprints, tempo presets, counter-strategies.
+
+**Step 1: Network-level product detection** (from Kali / scan host)
+- During Phase 0 service scan, capture DNS resolution patterns:
+  `*.sentinelone.net`, `*.crowdstrike.com`, `*.wdcp.microsoft.com`, etc.
+- Check netflow/connection data for EDR management server beacons (port 443
+  to known vendor domains — see detection matrix Network Indicators table)
+- Web fingerprint results from `net-recon web_fingerprint` may reveal
+  security product management consoles
+
+**Step 2: Passive indicators from Providentia/README**
+- Check Providentia host data for security product mentions in role/notes
+- GitLab READMEs may document deployed security stack
+- Wiki vulns-docs may have prior engagement notes on defensive tooling
+
+**Step 3: Produce Security Posture Assessment**
+
+Add `## Security Posture` section to Obsidian target page (or engagement page
+if assessment covers multiple targets):
+
+```
+## Security Posture
+
+Products detected: <list>
+Detection method: <network indicators / Providentia notes / README / none found>
+Confidence: <high (process confirmed) / medium (network indicators) / low (inferred)>
+Engagement tempo: <STEALTH / CAREFUL / STANDARD / AGGRESSIVE>
+SOAR detected: <yes/no — if yes, inherits SOAR-AWARE modifier>
+Product health: <active / degraded / unknown>
+OPSEC guidance:
+- <product-specific counter-strategy from detection matrix>
+- <adjusted beacon intervals>
+- <technique restrictions>
+```
+
+**If no products detected in Phase 0.5:** set tempo to STANDARD (not
+AGGRESSIVE — absence of evidence is not evidence of absence). Post-access
+discovery (Step 1 of discovery skill) will confirm with process/service
+enumeration.
+
+**Tempo flows downstream:** engagement-worker reads tempo from Obsidian
+engagement page and adjusts technique selection and timing accordingly.
+
 ### Phase 1: Passive Recon
 
 Query ALL Tier 1 + Tier 2 sources. Build target profile:

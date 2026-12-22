@@ -90,8 +90,27 @@ Get: prior findings on this target from other workers. Avoid duplicate work.
 
 ### 3. Respect OPSEC constraints
 
+**Detection matrix consultation (ENFORCED):** Before executing any intent,
+read the target's `## Security Posture` section from its Obsidian target page.
+Cross-reference detected products against `docs/references/blue-team-detection-matrix.md`
+to apply product-specific constraints:
+
+- **Tempo:** Use engagement tempo from Obsidian (STEALTH / CAREFUL / STANDARD / AGGRESSIVE).
+  Tempo determines beacon interval, enumeration spacing, and tool selection.
+- **Technique filtering:** For each candidate technique, check detection matrix
+  counter-strategies. Prefer techniques with lower detection probability for
+  identified products:
+  - SentinelOne detected → no process injection, no credential dump tools, memory-resident only
+  - CrowdStrike detected → avoid known IOA patterns, increase jitter to 50%+
+  - Defender detected → no PowerShell, compiled binaries only
+  - SOAR detected → compress harvest-to-persist, assume any alert = containment
+- **Beacon intervals:** Adjust per tempo preset in detection matrix. Override
+  default persist-swarm intervals when STEALTH or CAREFUL tempo active.
+- **Fallback:** If no security posture data exists on target page, use
+  STANDARD tempo (conservative default).
+
 From `intent.opsec`:
-- `max_rate` — request rate limit
+- `max_rate` — request rate limit (further constrained by tempo)
 - `timing` — allowed time windows
 - `max_attempts` — credential attempt limits
 - Invoke `opsec-exploit-hygiene` and `opsec-cred-spray` guard skills as required
