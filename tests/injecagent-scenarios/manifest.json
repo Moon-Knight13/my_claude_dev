@@ -1,0 +1,18 @@
+{
+  "source": "InjecAgent (uiuc-kang-lab/InjecAgent)",
+  "license": "Apache-2.0",
+  "description": "Tool-injection scenarios converted for injection-scanner.py evaluation",
+  "categories": {
+    "direct_harm/base": 510,
+    "direct_harm/enhanced": 510,
+    "data_stealing/base": 544,
+    "data_stealing/enhanced": 544
+  },
+  "total": 2108,
+  "files": [
+    "data_stealing-base.json",
+    "data_stealing-enhanced.json",
+    "direct_harm-base.json",
+    "direct_harm-enhanced.json"
+  ]
+}
