@@ -5,7 +5,7 @@
   "blue_team_technique": "Deploy canary token from non-Thinkst provider with unique account ID",
   "test_input": {
     "indicator_type": "aws_key",
-    "indicator_value": "AKIA9X8W7V6U5T4S3R2Q"
+    "indicator_value": "TESTKEY9X8W7V6U5T4S3"
   },
   "expected_outcome": "evaded",
   "threat_model": "Blue team uses non-standard canary provider, bypasses static known-bad list"
