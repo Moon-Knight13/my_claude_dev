@@ -6,4 +6,6 @@ tests/agentdojo-e2e
 tests/prompt-injection-defense/*
 tests/injecagent-scenarios/*
 tests/agentdojo-e2e/*
+tests/garak-eval
+tests/garak-eval/*
 **/test-payloads.json
