@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "opsec-score-schema.json",
+  "title": "OPSEC Score Schema",
+  "description": "Artifact profiles and scoring for technique OPSEC assessment. Score 0-100 where 100 = most stealthy.",
+  "$defs": {
+    "artifact_type": {
+      "type": "string",
+      "enum": [
+        "child_process",
+        "network_connection",
+        "file_write",
+        "registry_write",
+        "event_log",
+        "memory_artifact"
+      ],
+      "description": "Category of observable artifact a technique produces."
+    },
+    "detection_likelihood": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "critical"],
+      "description": "How likely this artifact is to trigger detection. Maps to penalty multiplier: low=1, medium=2, high=3, critical=4."
+    },
+    "artifact": {
+      "type": "object",
+      "required": ["type", "weight", "detection_likelihood"],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/artifact_type"
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Base noise weight. 0 = negligible, 10 = maximum noise for this artifact type."
+        },
+        "detection_likelihood": {
+          "$ref": "#/$defs/detection_likelihood"
+        },
+        "description": {
+          "type": "string",
+          "description": "What specifically this artifact is (e.g. 'spawns powershell.exe child process')."
+        }
+      },
+      "additionalProperties": false
+    },
+    "technique_profile": {
+      "type": "object",
+      "required": ["technique_id", "technique_name", "artifacts"],
+      "properties": {
+        "technique_id": {
+          "type": "string",
+          "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$",
+          "description": "MITRE ATT&CK technique or sub-technique ID."
+        },
+        "technique_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable technique name."
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["windows", "linux", "macos", "network"]
+          },
+          "description": "Applicable platforms."
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          },
+          "description": "Observable artifacts this technique produces."
+        },
+        "notes": {
+          "type": "string",
+          "description": "OPSEC notes for this technique."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": ["version", "max_penalty", "detection_multipliers", "techniques"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Catalog schema version."
+    },
+    "max_penalty": {
+      "type": "integer",
+      "description": "Maximum possible penalty for normalization. 6 artifact types * 10 max weight * 4 (critical) = 240."
+    },
+    "detection_multipliers": {
+      "type": "object",
+      "required": ["low", "medium", "high", "critical"],
+      "properties": {
+        "low": { "type": "number" },
+        "medium": { "type": "number" },
+        "high": { "type": "number" },
+        "critical": { "type": "number" }
+      },
+      "additionalProperties": false,
+      "description": "Penalty multiplier per detection_likelihood tier."
+    },
+    "techniques": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/technique_profile"
+      },
+      "description": "Cataloged technique artifact profiles."
+    }
+  },
+  "additionalProperties": false
+}

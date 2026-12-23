@@ -71,7 +71,7 @@ tracker_log() {
 
     local technique_id="" technique_name="" target_host="" target_os=""
     local outcome="" timestamp="" engagement_id="" context=""
-    local detection_observed="false" time_to_complete="0"
+    local detection_observed="false" time_to_complete="0" opsec_score=""
 
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -85,6 +85,7 @@ tracker_log() {
             --context)          context="$2"; shift 2 ;;
             --detection)        detection_observed="true"; shift ;;
             --time)             time_to_complete="$2"; shift 2 ;;
+            --opsec-score)      opsec_score="$2"; shift 2 ;;
             *)                  _tracker_die "unknown option: $1" ;;
         esac
     done
@@ -115,6 +116,7 @@ tracker_log() {
         --arg ctx "$context" \
         --argjson det "$detection_observed" \
         --argjson ttc "$time_to_complete" \
+        --arg oscore "$opsec_score" \
         '{
             technique_id: $tid,
             technique_name: $tname,
@@ -127,7 +129,8 @@ tracker_log() {
             detection_observed: $det,
             time_to_complete_seconds: $ttc
         } | if .engagement_id == "" then del(.engagement_id) else . end
-          | if .context == "" then del(.context) else . end')
+          | if .context == "" then del(.context) else . end
+          | if $oscore != "" then . + {opsec_score: ($oscore | tonumber)} else . end')
 
     _tracker_append_locked "$record"
     echo "$record"
@@ -397,6 +400,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
             echo "  --context TEXT         Free-text notes"
             echo "  --detection            Detection was observed"
             echo "  --time SECONDS         Wall-clock seconds to complete"
+            echo "  --opsec-score SCORE    OPSEC stealth score (0-100, from opsec-scorer.sh)"
             echo ""
             echo "Query/Report/Export filter options:"
             echo "  --technique-id ID      Filter by technique"
