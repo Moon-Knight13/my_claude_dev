@@ -123,4 +123,8 @@ regexes = [
 ]
 paths = [
   '''tests/honeytoken-detection/''',
+  '''tests/counter-deception/''',
+  '''tests/garak-eval/''',
+  '''tests/beacon-entropy/''',
+  '''tests/pyrit-eval/''',
 ]
