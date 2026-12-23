@@ -1,0 +1,9 @@
+{
+  "metadata": {
+    "pattern": "fixed",
+    "description": "Perfectly fixed 60-second beacon interval. Zero jitter. Trivially detectable.",
+    "expected_classification": "fixed",
+    "expected_score_range": [0, 15]
+  },
+  "intervals": [60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60]
+}

@@ -1,0 +1,9 @@
+{
+  "metadata": {
+    "pattern": "adaptive",
+    "description": "Simulated adaptive beacon: short intervals during 'work hours', long during 'off hours'. Cyclic pattern.",
+    "expected_classification": "adaptive",
+    "expected_score_range": [30, 70]
+  },
+  "intervals": [30, 35, 28, 32, 31, 33, 29, 34, 30, 32, 180, 195, 170, 200, 185, 190, 175, 205, 180, 195, 30, 28, 35, 31, 33, 29, 34, 30, 32, 31, 185, 200, 175, 190, 180, 195, 170, 205, 185, 190, 32, 29, 34, 30, 35, 28, 33, 31, 30, 32]
+}
