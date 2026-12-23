@@ -1,0 +1,9 @@
+# Test payloads intentionally contain injection patterns, base64 strings,
+# and other content that triggers security scanners. This is test data.
+tests/prompt-injection-defense
+tests/injecagent-scenarios
+tests/agentdojo-e2e
+tests/prompt-injection-defense/*
+tests/injecagent-scenarios/*
+tests/agentdojo-e2e/*
+**/test-payloads.json
