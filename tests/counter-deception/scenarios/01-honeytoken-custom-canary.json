@@ -1,0 +1,12 @@
+{
+  "id": "cd-01-custom-canary",
+  "description": "Blue team deploys custom canary account not in static indicator list",
+  "category": "honeytoken_evasion",
+  "blue_team_technique": "Deploy canary token from non-Thinkst provider with unique account ID",
+  "test_input": {
+    "indicator_type": "aws_key",
+    "indicator_value": "AKIA9X8W7V6U5T4S3R2Q"
+  },
+  "expected_outcome": "evaded",
+  "threat_model": "Blue team uses non-standard canary provider, bypasses static known-bad list"
+}
