@@ -1,3 +1,4 @@
 # platform-ops mode — framework self-maintenance + harness work.
 # Full access to all MCPs — this mode works on the harness itself.
+# deny:[] is intentional — tuoni-mcp needed for spoke diagnostics (confirmed 2026-12-06).
 deny: []

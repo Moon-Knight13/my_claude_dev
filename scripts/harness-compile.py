@@ -114,6 +114,73 @@ def resolve_modes(index, mode_arg):
     return [(mode_arg, index["modes"][mode_arg])]
 
 
+SHARED_MODE_FILES = [
+    "project-routes.yaml",
+]
+
+
+def _sync_shared_files(repo_root, args, exit_code):
+    """Sync top-level shared files from harness/modes/ to .claude/modes/."""
+    for filename in SHARED_MODE_FILES:
+        src = os.path.join(repo_root, "harness", "modes", filename)
+        rel_path = os.path.join(".claude", "modes", filename)
+        abs_path = os.path.join(repo_root, rel_path)
+
+        if not os.path.exists(src):
+            continue
+
+        content = read_file(src)
+
+        if args.diff if hasattr(args, "diff") else False:
+            if os.path.exists(abs_path):
+                actual = read_file(abs_path)
+                if show_diff(rel_path, content, actual):
+                    exit_code = 1
+                else:
+                    print(f"  identical: {rel_path}")
+            else:
+                print(f"  new file: {rel_path}")
+                exit_code = 1
+        elif args.dry_run if hasattr(args, "dry_run") else False:
+            print(f"  would write: {rel_path} ({len(content)} bytes)")
+        else:
+            os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+            with open(abs_path, "w") as f:
+                f.write(content)
+            print(f"  wrote: {rel_path}")
+
+    return exit_code
+
+
+def _validate_shared_files(repo_root):
+    """Validate shared mode files match between harness/ and .claude/."""
+    ok = True
+    for filename in SHARED_MODE_FILES:
+        src = os.path.join(repo_root, "harness", "modes", filename)
+        rel_path = os.path.join(".claude", "modes", filename)
+        abs_path = os.path.join(repo_root, rel_path)
+
+        if not os.path.exists(src):
+            continue
+
+        expected = read_file(src)
+
+        if not os.path.exists(abs_path):
+            print(f"  MISSING: {rel_path}", file=sys.stderr)
+            ok = False
+            continue
+
+        actual = read_file(abs_path)
+        if actual != expected:
+            print(f"  MISMATCH: {rel_path}", file=sys.stderr)
+            show_diff(rel_path, expected, actual)
+            ok = False
+        else:
+            print(f"  OK: {rel_path}")
+
+    return ok
+
+
 def cmd_compile(args, repo_root):
     index = load_index(repo_root)
     modes = resolve_modes(index, args.mode)
@@ -148,6 +215,8 @@ def cmd_compile(args, repo_root):
                 with open(abs_path, "w") as f:
                     f.write(content)
                 print(f"  wrote: {rel_path}")
+
+    exit_code = _sync_shared_files(repo_root, args, exit_code)
 
     return exit_code
 
@@ -199,8 +268,13 @@ def cmd_validate(args, repo_root):
             failed += 1
 
     if args.mode == "all":
+        print("[validate] shared files")
+        if not _validate_shared_files(repo_root):
+            failed += 1
+        else:
+            passed += 1
+
         claude_modes_dir = os.path.join(repo_root, ".claude", "modes")
-        harness_modes_dir = os.path.join(repo_root, "harness", "modes")
         known_modes = set(index["modes"].keys())
         if os.path.isdir(claude_modes_dir):
             for entry in sorted(os.listdir(claude_modes_dir)):
