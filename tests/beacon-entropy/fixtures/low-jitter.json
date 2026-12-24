@@ -1,0 +1,9 @@
+{
+  "metadata": {
+    "pattern": "jittered",
+    "description": "60-second base with ~10% jitter. Common default C2 config. Detectable by frequency analysis.",
+    "expected_classification": "jittered",
+    "expected_score_range": [15, 50]
+  },
+  "intervals": [59, 56, 56, 57, 63, 57, 59, 62, 60, 65, 60, 59, 61, 57, 65, 58, 59, 62, 56, 62, 64, 58, 65, 60, 63, 60, 59, 57, 54, 56, 66, 60, 60, 65, 61, 66, 58, 57, 65, 56, 64, 61, 66, 65, 62, 54, 54, 60, 64, 55]
+}
