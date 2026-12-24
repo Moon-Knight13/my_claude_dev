@@ -1,3 +1,17 @@
 # Files allowed to contain range-specific identifiers.
-# One glob pattern per line. Use sparingly — most files should use generic IPs.
-# Example: engagements/*.yaml
+# These files MUST contain real patterns to function (guards, skills, modes).
+# All other files should use [RANGE-IP], [RANGE-ENV], [RANGE-DOMAIN] placeholders.
+
+# Guard scripts — patterns are functional, not leakage
+scripts/hooks/cred-guard.sh
+scripts/hooks/cred-guard-secret.sh
+
+# Skills — reference range for operational context
+.claude/skills/range-cred-guard/SKILL.md
+.claude/skills/kali-bootstrap/SKILL.md
+
+# Modes — range identifiers in system prompts for mode behavior
+.claude/modes/red-team/system-prompt.md
+.claude/modes/red-dev/system-prompt.md
+.claude/modes/purple/system-prompt.md
+.claude/modes/green-dev/system-prompt.md

@@ -77,9 +77,11 @@ fi
 
 is_allowlisted() {
     local file="$1"
+    # Strip repo root prefix so allowlist can use relative paths
+    local relpath="${file#"$REPO_ROOT"/}"
     for pattern in "${ALLOWLIST_PATTERNS[@]}"; do
         # shellcheck disable=SC2053
-        if [[ "$file" == $pattern ]]; then
+        if [[ "$relpath" == $pattern ]]; then
             return 0
         fi
     done

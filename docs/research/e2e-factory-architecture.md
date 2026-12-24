@@ -127,16 +127,16 @@ target-specific stages.
 
 ### 3.2 Range-Specific vs General Tooling
 
-**Important scope boundary.** Several tools exist only for the cr14 exercise range
+**Important scope boundary.** Several tools exist only for the [RANGE-ENV] exercise range
 and have no general equivalent:
 
 | Tool | Scope | Generalizes? |
 |------|-------|-------------|
-| ctp-bridge | cr14 range deployment only | Safety gate pattern generalizes; tool itself does not |
-| Providentia | cr14 range inventory | No equivalent outside range — cloud providers have their own catalogs |
-| catapult | cr14 Ansible container | General Ansible patterns reusable; catapult container is range-specific |
-| Outline wiki | cr14 range docs | General note-taking via Obsidian; wiki itself is range-specific |
-| vCenter | cr14 VM management | No equivalent needed — cloud providers have native APIs |
+| ctp-bridge | [RANGE-ENV] range deployment only | Safety gate pattern generalizes; tool itself does not |
+| Providentia | [RANGE-ENV] range inventory | No equivalent outside range — cloud providers have their own catalogs |
+| catapult | [RANGE-ENV] Ansible container | General Ansible patterns reusable; catapult container is range-specific |
+| Outline wiki | [RANGE-ENV] range docs | General note-taking via Obsidian; wiki itself is range-specific |
+| vCenter | [RANGE-ENV] VM management | No equivalent needed — cloud providers have native APIs |
 
 The safety *patterns* from ctp-bridge (pre-flight, confirm, lock, verify) generalize.
 The *tools* stay range-scoped. Cloud deploy skills build fresh adapters using
@@ -148,12 +148,12 @@ Spokes exist per-environment, not globally:
 
 | Environment | Spokes | Provided by |
 |-------------|--------|------------|
-| cr14 range | deploybox, kali, range-git | Range infrastructure (not ours) |
+| [RANGE-ENV] range | deploybox, kali, range-git | Range infrastructure (not ours) |
 | Homelab | Docker host, NAS | Operator-owned hardware |
 | CTF/external | Personal kali deployment | Operator deploys own kali (Docker or VM) |
 | VPS/cloud | Cloud instances | Provisioned on demand |
 
-**Personal kali:** For CTFs outside cr14, operator needs own kali deployment —
+**Personal kali:** For CTFs outside [RANGE-ENV], operator needs own kali deployment —
 Docker container or VM on homelab/VPS. This is a homelab-mode or ctf-mode
 capability, not tied to range spokes. Design: `kali-bootstrap` skill adapted
 for non-range targets (Docker Compose on any host, not catapult-specific).

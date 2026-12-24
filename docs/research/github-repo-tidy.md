@@ -60,7 +60,7 @@
 | `my_cv` | — | CV workspace | 2026-03-16 | Employment asset |
 | `comptia_net_plus` | Shell | CompTIA Net+ notes | 2026-04-15 | Cert study |
 | `nosense_ip_updater` | Python | Dev tools | 2026-02-01 | Utility |
-| `[private: offensive-ansible]` | Python | "DCM" | 2026-01-25 | Security tooling |
+| `[private: offensive-ansible]` | Python | "[RANGE-ENV]" | 2026-01-25 | Security tooling |
 | `my_ai_package` | Python | AI package base | 2026-01-16 | Experimental |
 | `continue-agent-config` | — | Continue.dev agent config | 2026-06-14 | Utility |
 | `Ai_Suite` | Python | Self-hosted AI (Podman) | 2025-08-27 | Experimental |
