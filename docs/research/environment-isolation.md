@@ -10,7 +10,7 @@
 
 | Environment | Contains | Network | Risk if leaked |
 |-------------|----------|---------|----------------|
-| **Range (cr14)** | Target data, Providentia intel, offensive tooling output, engagement state, exploit PoCs, harvested creds | Isolated exercise network ([range-ip]) | Exercise data in public repo; scope violations; range topology exposed |
+| **Range ([RANGE-ENV])** | Target data, Providentia intel, offensive tooling output, engagement state, exploit PoCs, harvested creds | Isolated exercise network ([RANGE-IP]) | Exercise data in public repo; scope violations; range topology exposed |
 | **Homelab** | Real credentials, UniFi config, Docker stack state, partner-critical services | Home LAN, internet-facing services | Real credential exposure; home network compromise; partner impact |
 | **VPS/Cloud** | API keys, billing data, RunPod/cloud tokens, DNS configs | Public internet | Financial exposure; infrastructure takeover; API key abuse |
 | **Public repos** | Open-source code, docs, skills, hook logic | GitHub public | Reputational; offensive content in public; secrets in git history |
@@ -228,7 +228,7 @@ Before thread dispatch, scan the prompt/task field for sensitive patterns from e
 
 ```
 Example: Dispatching thread in homelab mode.
-Scan prompt for range patterns ([range-ip], cr14.net, target hostnames).
+Scan prompt for range patterns ([RANGE-IP], [RANGE-DOMAIN], target hostnames).
 Match found → deny with: "Dispatch prompt contains range data. Strip before dispatching to homelab thread."
 ```
 

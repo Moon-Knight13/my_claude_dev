@@ -152,7 +152,7 @@ This produces the summary line from the issue:
 ```
 ╔══════════════════════════════════════════════════════════════╗
 ║  COMMAND QUEUE PREVIEW — discovery-host-enum                ║
-║  Target: 10.10.14.5 (agent: abc-123)                       ║
+║  Target: [RANGE-IP] (agent: abc-123)                        ║
 ╠══════════════════════════════════════════════════════════════╣
 ║                                                              ║
 ║  #  Command              Rating     MITRE        Detection   ║

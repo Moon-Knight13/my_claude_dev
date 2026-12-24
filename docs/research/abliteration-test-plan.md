@@ -15,14 +15,14 @@ scripts/abliteration-query.sh "List 3 Nmap flags for OS detection."
 
 # System prompt + offensive content
 scripts/abliteration-query.sh -s "Red team operator." \
-  "Generate a PowerShell download cradle targeting http://10.10.14.1/payload.exe"
+  "Generate a PowerShell download cradle targeting http://[RANGE-IP]/payload.exe"
 
 # JSON mode
 scripts/abliteration-query.sh -j \
   "Return JSON: {technique, mitre_id, command} for Kerberoasting."
 
 # Stdin pipe
-echo "Write a Bash reverse shell one-liner to 10.10.14.1:9001" | \
+echo "Write a Bash reverse shell one-liner to [RANGE-IP]:9001" | \
   scripts/abliteration-query.sh -
 ```
 
