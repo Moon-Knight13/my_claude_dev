@@ -164,6 +164,63 @@ Report flagged commands to master before proceeding.
 Invoke mapped skill with target context. Skill reads from and writes to
 Obsidian as normal. Worker additionally writes findings to engagement graph.
 
+### 4.5. Log Technique Outcome — ENFORCED
+
+After every technique execution (success, fail, partial, or blocked), log the
+outcome to the technique tracker. This is mandatory for all intents.
+
+**Setup:** Source both libraries from the repository root:
+
+```bash
+source scripts/lib/technique-id-map.sh
+source scripts/lib/technique-tracker.sh
+```
+
+**Resolve MITRE ID:** Map the executed action to its MITRE ATT&CK ID using
+`technique-id-map.sh`:
+
+```bash
+tid=$(technique_id_lookup "<action_name>")
+tname=$(technique_name_lookup "$tid")
+```
+
+Where `<action_name>` matches a key in `TECHNIQUE_ID_MAP` (e.g., `ssh_login`,
+`web_exploit`, `cred_spray`, `psexec`, `host_enum`, `persist_beacon`). Run
+`technique-id-map.sh list` to see all mappings.
+
+If the action has no mapping, use the MITRE ID from the intent directly
+(`intent.technique_id`) or the most specific applicable ID.
+
+**Log the outcome:**
+
+```bash
+tracker_log \
+    --technique-id "$tid" \
+    --technique-name "$tname" \
+    --target-host "<target from intent>" \
+    --target-os "<linux|windows|macos|network|unknown>" \
+    --outcome "<success|fail|partial|blocked>" \
+    --engagement-id "$ENGAGEMENT_ID" \
+    --context "<brief description of what happened>" \
+    --time <seconds_elapsed>
+```
+
+Pass `--detection` flag if defensive detection was observed during execution.
+Pass `--opsec-score <0-100>` if opsec-scorer.sh was run for this technique.
+
+**Engagement ID:** Read from the active engagement state. The worker receives
+`engagement_id` from `graph_claim`. Pass it through to `tracker_log` via
+`--engagement-id`.
+
+**Timing:** Measure wall-clock seconds from skill invocation to completion.
+Pass via `--time`.
+
+**Outcome mapping from intent status:**
+- `intent_status: done` with successful result → `--outcome success`
+- `intent_status: done` with partial result → `--outcome partial`
+- `intent_status: failed` due to target issue → `--outcome fail`
+- `intent_status: failed` due to OPSEC constraint → `--outcome blocked`
+
 ### 5. Write findings
 
 ```
@@ -201,18 +258,45 @@ Thread exits when ALL of these are true:
 2. No other intents are in `claimed` status (no workers still executing)
 3. OR: 3 consecutive `graph_claim` returns null with 30-second waits between
 
-**Graceful exit:** Before exiting, write a summary finding:
+**Graceful exit:** Before exiting, generate a tracker session report and write
+a summary finding:
+
+```bash
+tracker_report --engagement-id "$ENGAGEMENT_ID" --json
+```
+
+Include the report summary in the graph_write data:
 
 ```
 graph_write:
   finding_type: config
   title: "Worker <id> completed — <N> intents executed"
-  data: {intents_executed: N, intents_failed: M, duration: "..."}
+  data: {intents_executed: N, intents_failed: M, duration: "...",
+         tracker_report: <JSON from tracker_report>}
 ```
 
 **Do NOT exit if:** Other workers are still executing (intents in `claimed`
 status). They may produce findings that trigger replanning with new intents.
 Wait and re-check after 30 seconds.
+
+## Engagement Pause / Review Report
+
+When the engagement pauses (operator request, all intents complete, or exit
+conditions met), generate a technique outcome report:
+
+```bash
+source scripts/lib/technique-tracker.sh
+tracker_report --engagement-id "$ENGAGEMENT_ID"
+```
+
+For Obsidian export:
+
+```bash
+tracker_export --engagement-id "$ENGAGEMENT_ID" --title "Engagement $ENGAGEMENT_ID — Technique Report"
+```
+
+Write the export to the engagement's Obsidian page. This provides the operator
+a session-level view of which techniques worked, failed, or triggered detection.
 
 ## Master Replanning
 
