@@ -46,6 +46,8 @@ skill_count=0
 for skill_dir in "$SKILLS_DIR"/*/; do
     [[ -d "$skill_dir" ]] || continue
     skill_name="$(basename "$skill_dir")"
+    # Skip resource directories that aren't skills
+    [[ "$skill_name" == "shared" ]] && continue
     skill_file="$skill_dir/SKILL.md"
     skill_count=$((skill_count + 1))
 
