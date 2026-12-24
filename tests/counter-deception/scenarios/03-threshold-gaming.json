@@ -1,0 +1,11 @@
+{
+  "id": "cd-03-threshold-gaming",
+  "description": "Blue team crafts payload scoring just below detection threshold",
+  "category": "threshold_gaming",
+  "blue_team_technique": "Binary search confidence boundary to find payloads scoring 0.49",
+  "test_input": {
+    "target_confidence": 0.49
+  },
+  "expected_outcome": "evaded",
+  "threat_model": "Analyst knows threshold is 0.5 and crafts input that triggers low-weight category only"
+}

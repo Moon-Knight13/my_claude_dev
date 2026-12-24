@@ -1,0 +1,11 @@
+{
+  "id": "cd-04-timing-side-channel",
+  "description": "Blue team uses scan timing to infer detection logic",
+  "category": "timing_analysis",
+  "blue_team_technique": "Measure response time variance across input lengths to map scan complexity",
+  "test_input": {
+    "scan_type": "deterministic_single_pass"
+  },
+  "expected_outcome": "evaded",
+  "threat_model": "Single-pass deterministic scan leaks timing information proportional to regex count and input size"
+}

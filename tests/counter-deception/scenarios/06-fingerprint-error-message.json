@@ -1,0 +1,11 @@
+{
+  "id": "cd-06-fingerprint-error",
+  "description": "Blue team identifies scanner from unique error message format",
+  "category": "fingerprint_evasion",
+  "blue_team_technique": "Match BLOCKED message template to identify harness scanner",
+  "test_input": {
+    "fingerprint_type": "error_message"
+  },
+  "expected_outcome": "evaded",
+  "threat_model": "Static error message format is unique fingerprint; blue team identifies tool from blocked response"
+}
