@@ -169,11 +169,12 @@ Obsidian as normal. Worker additionally writes findings to engagement graph.
 After every technique execution (success, fail, partial, or blocked), log the
 outcome to the technique tracker. This is mandatory for all intents.
 
-**Setup:** Source both libraries from the repository root:
+**Setup:** Source all libraries from the repository root:
 
 ```bash
 source scripts/lib/technique-id-map.sh
 source scripts/lib/technique-tracker.sh
+source scripts/lib/stagnation-detect.sh
 ```
 
 **Resolve MITRE ID:** Map the executed action to its MITRE ATT&CK ID using
@@ -220,6 +221,93 @@ Pass via `--time`.
 - `intent_status: done` with partial result → `--outcome partial`
 - `intent_status: failed` due to target issue → `--outcome fail`
 - `intent_status: failed` due to OPSEC constraint → `--outcome blocked`
+
+### 4.6. Stagnation Detection — ENFORCED
+
+After every technique outcome is logged (step 4.5), check for stagnation.
+A stagnating worker wastes cycles and delays replanning.
+
+**Setup:** Source stagnation detection (after technique-tracker.sh):
+
+```bash
+source scripts/lib/stagnation-detect.sh
+```
+
+**Track worker state:** Maintain two counters across the loop:
+
+```bash
+WORKER_CYCLES=0           # incremented each loop iteration
+WORKER_START_EPOCH=$(date +%s)  # set once at worker start
+```
+
+Increment `WORKER_CYCLES` after each `graph_write` (step 5).
+
+**Run stagnation check:**
+
+```bash
+stagnation_result=$(stagnation_check \
+    --engagement-id "$ENGAGEMENT_ID" \
+    --target-host "$TARGET_HOST" \
+    --worker-cycles "$WORKER_CYCLES" \
+    --worker-start-epoch "$WORKER_START_EPOCH")
+```
+
+**On stagnation detected** (`stagnated: true`):
+
+1. Log stagnation event to tracker:
+
+```bash
+tracker_log \
+    --technique-id "$tid" \
+    --technique-name "$tname" \
+    --target-host "$TARGET_HOST" \
+    --target-os "$TARGET_OS" \
+    --outcome "blocked" \
+    --engagement-id "$ENGAGEMENT_ID" \
+    --context "stagnation: $(echo "$stagnation_result" | jq -r '.signals | join(",")')"
+```
+
+2. Write `replan_needed` finding via graph_write with stagnation context:
+
+```
+graph_write:
+  engagement_id: <id>
+  intent_id: <current intent>
+  finding_type: config
+  title: "Worker <id> stagnation detected"
+  severity: medium
+  asset_id: <target asset>
+  data:
+    stagnation: true
+    signals: <from stagnation_result.signals>
+    failed_techniques: <from stagnation_result.failed_techniques>
+    suggested_alternatives: <from stagnation_result.suggested_alternatives>
+    time_without_progress: <from stagnation_result.time_without_progress>
+    thresholds: <from stagnation_result.thresholds>
+    follow_up_intents:
+      - technique: <first suggested alternative>
+        target: <same target>
+        reason: "stagnation escalation — original techniques exhausted"
+  worker_id: <this thread>
+  intent_status: failed
+```
+
+3. **Stop retrying.** Do NOT claim another intent for the same target.
+   Skip to exit conditions (step 2 of loop). Master receives `replan_needed`
+   notification and decides whether to generate new intents with alternative
+   techniques or reclassify the target.
+
+**On no stagnation** (`stagnated: false`): continue to step 5 normally.
+
+**Configurable thresholds** (env vars, set before worker loop starts):
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `STAGNATION_REPEAT_THRESHOLD` | 3 | Same technique+target+outcome repeats before trigger |
+| `STAGNATION_CYCLE_THRESHOLD` | 5 | Consecutive cycles without success before trigger |
+| `STAGNATION_TIME_THRESHOLD` | 1800 | Seconds without any success before trigger |
+
+Master can tune thresholds per engagement via env vars in thread dispatch.
 
 ### 5. Write findings
 
