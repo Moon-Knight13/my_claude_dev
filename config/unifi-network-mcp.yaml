@@ -1,6 +1,17 @@
-# unifi-network-mcp config — READ-ONLY lockdown.
-# All create/update permissions disabled. Write access requires
-# operator to change this config and confirm in session.
+# unifi-network-mcp config — SCOPED WRITE.
+#
+# PERMISSIONS ARE ENFORCED VIA UNIFI_POLICY_* ENV VARS in mcp-wrapper.sh,
+# NOT this file. The permissions block below is DOCUMENTATION ONLY —
+# it records intent but the MCP reads env vars, not YAML permissions.
+#
+# Base: UNIFI_READ_ONLY=true (all writes blocked)
+# Overrides:
+#   UNIFI_POLICY_NETWORK_FIREWALL_POLICIES_CREATE=true
+#   UNIFI_POLICY_NETWORK_CLIENTS_UPDATE=true
+#
+# RECOVERY if a firewall rule bricks connectivity:
+#   1. UniFi mobile app over cellular → Settings → Firewall → delete rule
+#   2. Direct ethernet → UDR7 port 1/2 → web UI at gateway IP
 #
 # Env vars (UNIFI_HOST, UNIFI_USERNAME, etc.) override the unifi
 # block below at startup via bootstrap.py env merge.
@@ -18,14 +29,20 @@ server:
   port: 3000
   log_level: INFO
 
+# DOCUMENTATION ONLY — actual enforcement via UNIFI_POLICY_* env vars.
+# Kept as intent record for operator reference.
 permissions:
   default:
     create: false
     update: false
 
   firewall_policies:
-    create: false
+    create: true
     update: false
+
+  clients:
+    create: false
+    update: true
 
   traffic_routes:
     create: false
@@ -52,10 +69,6 @@ permissions:
     update: false
 
   devices:
-    create: false
-    update: false
-
-  clients:
     create: false
     update: false
 

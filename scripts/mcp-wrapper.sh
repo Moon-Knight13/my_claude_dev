@@ -41,7 +41,7 @@ _detect_mcp_name() {
             *nuclei-mcp*|*nuclei_mcp*)  echo "nuclei-mcp"; return ;;
             *ghidra-mcp*|*ghidra_mcp*) echo "ghidra-mcp"; return ;;
             *@runpod*|*runpod-mcp*)   echo "runpod"; return ;;
-            *unifi-network-mcp*|*unifi_network*) echo "unifi-network-mcp"; return ;;
+            *unifi-mcp*|*unifi_mcp*|*@sirkirby/unifi*) echo "unifi-mcp"; return ;;
         esac
     done
     echo "unknown"
@@ -111,6 +111,14 @@ unset -f _detect_mcp_name
 if [[ -n "${MCP_CWD:-}" && -d "$MCP_CWD" ]]; then
     cd "$MCP_CWD"
     unset MCP_CWD
+fi
+
+# UniFi MCP: enforce read-only base + scoped write overrides via env vars.
+# The MCP reads UNIFI_POLICY_* vars, not the YAML permissions block.
+if [[ "$_mcp_name" == "unifi-mcp" ]]; then
+    export UNIFI_READ_ONLY=true
+    export UNIFI_POLICY_NETWORK_FIREWALL_POLICIES_CREATE=true
+    export UNIFI_POLICY_NETWORK_CLIENTS_UPDATE=true
 fi
 
 # nuclei-mcp writes OpenSSL info to stdout on init, breaking MCP stdio.
