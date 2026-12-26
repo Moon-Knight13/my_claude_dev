@@ -44,27 +44,74 @@ case "$_tool_name" in
     *unifi_list_*|*unifi_get_*|*unifi_search_*|*unifi_tool_index*) exit 0 ;;
 esac
 
-# Management subnet protection: check if firewall rule targets management network
+# Management VLAN protection for firewall rules.
+# MGMT is the out-of-band recovery backbone — blocking it bricks remote access.
+# Allow rules involving MGMT are fine (that's the point). Only block rules that
+# would DROP/REJECT traffic to or through management paths.
 _mgmt_blocked=false
+_mgmt_reason=""
 if [[ "$_tool_name" == *firewall* ]] && [[ -n "$_tool_input" ]]; then
-    _mgmt_blocked="$(printf '%s' "$_tool_input" | python3 -I -c '
+    read -r _mgmt_blocked _mgmt_reason < <(printf '%s' "$_tool_input" | python3 -I -c '
 import sys, json
 try:
     inp = json.loads(sys.stdin.read())
     text = json.dumps(inp).lower()
-    mgmt_indicators = ["mgmt", "management", "10.5.0.", "default", "lan"]
-    block_indicators = ["drop", "reject", "block", "deny"]
-    has_mgmt = any(m in text for m in mgmt_indicators)
-    has_block = any(b in text for b in block_indicators)
-    print("true" if (has_mgmt and has_block) else "false")
-except Exception:
-    print("false")
-' 2>/dev/null || true)"
+
+    # Detect action type
+    action = inp.get("action", inp.get("rule_action", "")).lower()
+    is_blocking = action in ("drop", "reject", "block", "deny")
+    if not is_blocking:
+        for b in ("drop", "reject", "block", "deny"):
+            if b in text:
+                is_blocking = True
+                break
+
+    # Allow rules are always OK — that is the primary use case
+    if not is_blocking:
+        print("false ok")
+        sys.exit(0)
+
+    # Blocking action: check what it targets
+    mgmt_names = ["mgmt", "management"]
+    dest = json.dumps(inp.get("destination", inp.get("dst", inp.get("dest", "")))).lower()
+    src = json.dumps(inp.get("source", inp.get("src", ""))).lower()
+
+    # 1. Wildcard drop (destination=any/all) — catches MGMT as collateral
+    wildcard_markers = ["any", "all", "*"]
+    if any(w in dest for w in wildcard_markers) or dest in ("\"\"", "\"any\"", "\"all\""):
+        print("true wildcard-drop: blocking action with destination=any catches MGMT as collateral")
+        sys.exit(0)
+
+    # 2. MGMT named as destination of blocking rule — direct attack on management path
+    if any(m in dest for m in mgmt_names):
+        print("true mgmt-destination: blocking rule targets management network directly")
+        sys.exit(0)
+
+    # 3. MGMT named as source being blocked — prevents MGMT from reaching anything
+    if any(m in src for m in mgmt_names):
+        print("true mgmt-source: blocking rule blocks traffic FROM management network")
+        sys.exit(0)
+
+    # 4. All-networks scope with blocking action (only when scope explicitly set)
+    scope_val = inp.get("network", inp.get("networks", inp.get("scope", None)))
+    if scope_val is not None and scope_val != "":
+        scope_str = json.dumps(scope_val).lower()
+        if any(w in scope_str for w in wildcard_markers):
+            print("true all-networks: blocking action applies to all networks including MGMT")
+            sys.exit(0)
+
+    # Blocking action targeting specific non-MGMT network — legitimate
+    print("false ok")
+except Exception as e:
+    # Parse failure on a firewall tool — fail open (risk classification still applies)
+    print("false parse-error")
+' 2>/dev/null || echo "false error")
 fi
 
 if [[ "$_mgmt_blocked" == "true" ]]; then
-    _reason="BLOCKED: $_tool_name targets management network with a blocking action. This would lock out remote access to the gateway. Recovery requires physical access."
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$_reason"
+    _reason="BLOCKED: $_tool_name — MGMT VLAN protection: $_mgmt_reason. MGMT is the recovery backbone. To create this rule, use UniFi UI directly."
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' \
+        "$(printf '%s' "$_reason" | sed 's/"/\\"/g')"
     exit 0
 fi
 
