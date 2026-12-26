@@ -1,6 +1,11 @@
-# unifi-network-mcp config — READ-ONLY lockdown.
-# All create/update permissions disabled. Write access requires
-# operator to change this config and confirm in session.
+# unifi-network-mcp config — SCOPED WRITE.
+# Only firewall policy create and client rename enabled.
+# All other writes disabled. Network/VLAN/WLAN/device changes
+# require operator to edit this file manually.
+#
+# RECOVERY if a firewall rule bricks connectivity:
+#   1. UniFi mobile app over cellular → delete the rule
+#   2. Direct ethernet frame → UDR7 port 1/2 → 10.5.0.1 web UI
 #
 # Env vars (UNIFI_HOST, UNIFI_USERNAME, etc.) override the unifi
 # block below at startup via bootstrap.py env merge.
@@ -24,7 +29,7 @@ permissions:
     update: false
 
   firewall_policies:
-    create: false
+    create: true
     update: false
 
   traffic_routes:
@@ -57,7 +62,7 @@ permissions:
 
   clients:
     create: false
-    update: false
+    update: true
 
   vpn_servers:
     create: false
