@@ -152,7 +152,7 @@ read -r -d '' CATALOG << CATALOG_JSON || true
   },
   "unifi-mcp": {
     "command": "$WRAPPER",
-    "args": ["npx", "-y", "@sirkirby/unifi-mcp@1.0.5"]
+    "args": ["uvx", "--from", "unifi-network-mcp==1.20.0", "mcp-server-unifi-network"]
   },
   "runpod": {
     "command": "$WRAPPER",

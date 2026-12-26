@@ -41,7 +41,7 @@ _detect_mcp_name() {
             *nuclei-mcp*|*nuclei_mcp*)  echo "nuclei-mcp"; return ;;
             *ghidra-mcp*|*ghidra_mcp*) echo "ghidra-mcp"; return ;;
             *@runpod*|*runpod-mcp*)   echo "runpod"; return ;;
-            *unifi-mcp*|*unifi_mcp*|*@sirkirby/unifi*) echo "unifi-mcp"; return ;;
+            *unifi-mcp*|*unifi_mcp*|*unifi-network*|*mcp-server-unifi*) echo "unifi-mcp"; return ;;
         esac
     done
     echo "unknown"
