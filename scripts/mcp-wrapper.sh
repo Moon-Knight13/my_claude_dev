@@ -41,6 +41,7 @@ _detect_mcp_name() {
             *nuclei-mcp*|*nuclei_mcp*)  echo "nuclei-mcp"; return ;;
             *ghidra-mcp*|*ghidra_mcp*) echo "ghidra-mcp"; return ;;
             *@runpod*|*runpod-mcp*)   echo "runpod"; return ;;
+            *unifi-network-mcp*|*unifi_network*) echo "unifi-network-mcp"; return ;;
         esac
     done
     echo "unknown"
@@ -63,7 +64,8 @@ if [[ -f "$SECRETS_CONFIG" ]]; then
         echo "mcp-wrapper: WARNING: scoping parser failed for name=$_mcp_name — fail-closed" >&2
         for _var in TUONI_USERNAME TUONI_PASSWORD PROVIDENTIA_TOKEN \
                     GITLAB_TOKEN GITLAB_PROJECT OUTLINE_API_KEY OUTLINE_TOKEN \
-                    BLOODHOUND_USERNAME BLOODHOUND_PASSWORD RUNPOD_API_KEY; do
+                    BLOODHOUND_USERNAME BLOODHOUND_PASSWORD RUNPOD_API_KEY \
+                    UNIFI_USERNAME UNIFI_PASSWORD; do
             unset "$_var" 2>/dev/null || true
         done
         _scoping=""
@@ -96,7 +98,7 @@ else
     # No config file — fail closed: unset all known secrets
     for _var in TUONI_USERNAME TUONI_PASSWORD PROVIDENTIA_TOKEN \
                 GITLAB_TOKEN GITLAB_PROJECT OUTLINE_API_KEY OUTLINE_TOKEN \
-                RUNPOD_API_KEY; do
+                RUNPOD_API_KEY UNIFI_USERNAME UNIFI_PASSWORD; do
         unset "$_var" 2>/dev/null || true
     done
 fi

@@ -1,0 +1,64 @@
+# unifi-network-mcp config — READ-ONLY lockdown.
+# All create/update permissions disabled. Write access requires
+# operator to change this config and confirm in session.
+#
+# Env vars (UNIFI_HOST, UNIFI_USERNAME, etc.) override the unifi
+# block below at startup via bootstrap.py env merge.
+
+unifi:
+  host: ${UNIFI_HOST}
+  username: ${UNIFI_USERNAME}
+  password: ${UNIFI_PASSWORD}
+  port: 443
+  site: default
+  verify_ssl: false
+
+server:
+  host: 0.0.0.0
+  port: 3000
+  log_level: INFO
+
+permissions:
+  default:
+    create: false
+    update: false
+
+  firewall_policies:
+    create: false
+    update: false
+
+  traffic_routes:
+    create: false
+    update: false
+
+  port_forwards:
+    create: false
+    update: false
+
+  qos_rules:
+    create: false
+    update: false
+
+  vpn_clients:
+    create: false
+    update: false
+
+  networks:
+    create: false
+    update: false
+
+  wlans:
+    create: false
+    update: false
+
+  devices:
+    create: false
+    update: false
+
+  clients:
+    create: false
+    update: false
+
+  vpn_servers:
+    create: false
+    update: false
