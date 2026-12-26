@@ -1,11 +1,17 @@
 # unifi-network-mcp config — SCOPED WRITE.
-# Only firewall policy create and client rename enabled.
-# All other writes disabled. Network/VLAN/WLAN/device changes
-# require operator to edit this file manually.
+#
+# PERMISSIONS ARE ENFORCED VIA UNIFI_POLICY_* ENV VARS in mcp-wrapper.sh,
+# NOT this file. The permissions block below is DOCUMENTATION ONLY —
+# it records intent but the MCP reads env vars, not YAML permissions.
+#
+# Base: UNIFI_READ_ONLY=true (all writes blocked)
+# Overrides:
+#   UNIFI_POLICY_NETWORK_FIREWALL_POLICIES_CREATE=true
+#   UNIFI_POLICY_NETWORK_CLIENTS_UPDATE=true
 #
 # RECOVERY if a firewall rule bricks connectivity:
-#   1. UniFi mobile app over cellular → delete the rule
-#   2. Direct ethernet frame → UDR7 port 1/2 → 10.5.0.1 web UI
+#   1. UniFi mobile app over cellular → Settings → Firewall → delete rule
+#   2. Direct ethernet → UDR7 port 1/2 → web UI at gateway IP
 #
 # Env vars (UNIFI_HOST, UNIFI_USERNAME, etc.) override the unifi
 # block below at startup via bootstrap.py env merge.
@@ -23,6 +29,8 @@ server:
   port: 3000
   log_level: INFO
 
+# DOCUMENTATION ONLY — actual enforcement via UNIFI_POLICY_* env vars.
+# Kept as intent record for operator reference.
 permissions:
   default:
     create: false
@@ -31,6 +39,10 @@ permissions:
   firewall_policies:
     create: true
     update: false
+
+  clients:
+    create: false
+    update: true
 
   traffic_routes:
     create: false
@@ -59,10 +71,6 @@ permissions:
   devices:
     create: false
     update: false
-
-  clients:
-    create: false
-    update: true
 
   vpn_servers:
     create: false

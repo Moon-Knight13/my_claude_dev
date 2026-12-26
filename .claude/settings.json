@@ -73,7 +73,7 @@
         ]
       },
       {
-        "matcher": "mcp__unifi-network-mcp__unifi_create_*|mcp__unifi-network-mcp__unifi_update_*|mcp__unifi-network-mcp__unifi_toggle_*|mcp__unifi-network-mcp__unifi_block_*|mcp__unifi-network-mcp__unifi_unblock_*|mcp__unifi-network-mcp__unifi_reboot_*|mcp__unifi-network-mcp__unifi_adopt_*|mcp__unifi-network-mcp__unifi_upgrade_*|mcp__unifi-network-mcp__unifi_rename_*|mcp__unifi-network-mcp__unifi_force_*|mcp__unifi-network-mcp__unifi_authorize_*|mcp__unifi-network-mcp__unifi_unauthorize_*",
+        "matcher": "mcp__unifi-mcp__unifi_create_*|mcp__unifi-mcp__unifi_update_*|mcp__unifi-mcp__unifi_toggle_*|mcp__unifi-mcp__unifi_block_*|mcp__unifi-mcp__unifi_unblock_*|mcp__unifi-mcp__unifi_reboot_*|mcp__unifi-mcp__unifi_adopt_*|mcp__unifi-mcp__unifi_upgrade_*|mcp__unifi-mcp__unifi_rename_*|mcp__unifi-mcp__unifi_force_*|mcp__unifi-mcp__unifi_authorize_*|mcp__unifi-mcp__unifi_unauthorize_*|mcp__unifi-mcp__unifi_delete_*|mcp__unifi-mcp__unifi_set_*|mcp__unifi-mcp__unifi_configure_*|mcp__unifi-mcp__unifi_forget_*|mcp__unifi-mcp__unifi_power_*|mcp__unifi-mcp__unifi_archive_*|mcp__unifi-mcp__unifi_trigger_*|mcp__unifi-mcp__unifi_revoke_*",
         "hooks": [
           {
             "type": "command",
