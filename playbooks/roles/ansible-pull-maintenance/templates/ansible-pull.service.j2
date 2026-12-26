@@ -1,0 +1,10 @@
+# Managed by Ansible — ansible-pull-maintenance role
+[Unit]
+Description=Ansible pull — drift correction from git
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ansible-pull-wrapper.sh
+TimeoutStartSec=1800

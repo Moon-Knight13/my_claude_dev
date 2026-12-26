@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: ansible-pull-maintenance
+  author: MoonKnight13
+  description: Scheduled ansible-pull via systemd timer for configuration drift correction
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []

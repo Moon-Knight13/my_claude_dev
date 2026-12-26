@@ -1,0 +1,12 @@
+# Managed by Ansible — ansible-pull-maintenance role
+[Unit]
+Description=Ansible pull timer — periodic drift correction
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec={{ ansible_pull_interval }}
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

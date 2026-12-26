@@ -1,0 +1,53 @@
+---
+- name: Install ansible via apt
+  ansible.builtin.apt:
+    name: ansible
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create log directory
+  ansible.builtin.file:
+    path: "{{ ansible_pull_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Deploy ansible-pull wrapper script
+  ansible.builtin.template:
+    src: ansible-pull-wrapper.sh.j2
+    dest: /usr/local/bin/ansible-pull-wrapper.sh
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Reload systemd
+
+- name: Deploy ansible-pull systemd service unit
+  ansible.builtin.template:
+    src: ansible-pull.service.j2
+    dest: /etc/systemd/system/ansible-pull.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart ansible-pull timer
+
+- name: Deploy ansible-pull systemd timer unit
+  ansible.builtin.template:
+    src: ansible-pull.timer.j2
+    dest: /etc/systemd/system/ansible-pull.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart ansible-pull timer
+
+- name: Enable and start ansible-pull timer
+  ansible.builtin.systemd:
+    name: ansible-pull.timer
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Managed by Ansible — ansible-pull-maintenance role
+set -uo pipefail
+
+LOCK_FILE="{{ ansible_pull_lock_file }}"
+LOCK_TIMEOUT="{{ ansible_pull_lock_timeout }}"
+LOG_DIR="{{ ansible_pull_log_dir }}"
+LOG_FILE="${LOG_DIR}/pull-$(date +%Y%m%d-%H%M%S).log"
+
+exec >> "${LOG_FILE}" 2>&1
+
+echo "=== ansible-pull start: $(date -Iseconds) ==="
+echo "host: $(hostname)"
+
+flock --timeout "${LOCK_TIMEOUT}" "${LOCK_FILE}" \
+  /usr/bin/ansible-pull \
+    --url "{{ ansible_pull_repo }}" \
+    --checkout "{{ ansible_pull_branch }}" \
+    --directory /var/lib/ansible-pull/homelab_infra \
+    --limit "$(hostname)" \
+    --full \
+    "{{ ansible_pull_playbook }}"
+RC=$?
+
+echo "=== ansible-pull end: $(date -Iseconds) rc=${RC} ==="
+exit "${RC}"
